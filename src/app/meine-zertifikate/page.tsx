@@ -107,7 +107,21 @@ async function MyCertificates(props: {
                   Ausgestellt am {formatIssueDate(certificate.issuance.issuedOn)} für{" "}
                   {certificate.recipientName}
                 </p>
-                <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                <a
+                  href={`${base}/pdf`}
+                  target="_blank"
+                  className="mt-4 block max-w-sm overflow-hidden rounded-md border border-border bg-white shadow-sm hover:shadow-md"
+                >
+                  {/* Eigene, angemeldete Route: Die Bildoptimierung von Next hätte kein Sitzungs-Cookie. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`${base}/preview`}
+                    alt={`Vorschau des Zertifikats ${certificate.issuance.courseTitle}`}
+                    loading="lazy"
+                    className="block h-auto w-full"
+                  />
+                </a>
+                <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
                   <TextLink href={`${base}/pdf`} target="_blank">
                     Als PDF öffnen
                   </TextLink>
