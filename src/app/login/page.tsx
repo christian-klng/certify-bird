@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Button, Field, Heading, Notice, Page, TextLink } from "@/components/ui";
 import { getCurrentTenant } from "@/lib/current-tenant";
+import { WaitForLogin } from "./wait-for-login";
 
 export const metadata = { title: "Anmelden – Certify Bird" };
 
@@ -55,10 +56,14 @@ async function Login(props: { searchParams: PageProps<"/login">["searchParams"] 
         </Notice>
       )}
       {params.sent !== undefined && (
-        <Notice>
-          Wenn diese Adresse bei uns hinterlegt ist, ist eine E-Mail mit dem
-          Anmeldelink unterwegs. Der Link gilt 15 Minuten.
-        </Notice>
+        <>
+          <Notice>
+            Wenn diese Adresse bei uns hinterlegt ist, ist eine E-Mail mit dem
+            Anmeldelink unterwegs. Der Link gilt 15 Minuten. Lass diesen Tab offen: Sobald
+            du dich über den Link angemeldet hast, geht es hier von selbst weiter.
+          </Notice>
+          <WaitForLogin />
+        </>
       )}
       {params.error === "email" && (
         <Notice tone="error">Bitte gib eine gültige E-Mail-Adresse ein.</Notice>
