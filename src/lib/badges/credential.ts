@@ -20,9 +20,23 @@ const SCHEMA = {
   type: "1EdTechJsonSchemaValidator2019",
 };
 
+/** Freiwilliges Profil des Anbieters (siehe src/lib/organization-profile.ts). */
+export type IssuerDetails = {
+  website?: string | null;
+  about?: string;
+  /** Vollständige Adresse des Logos. */
+  imageUrl?: string | null;
+};
+
 export type BadgeInput = {
   /** Basisadresse des Mandanten, z. B. https://zertifikate.meine-akademie.de */
   origin: string;
+  issuer?: IssuerDetails;
+  /** Freiwillige Angaben zur Weiterbildung (siehe src/lib/certificates/course-details.ts). */
+  learningOutcomes?: string[];
+  topics?: string[];
+  criteria?: string;
+  ects?: number | null;
   certificateId: string;
   issuanceId: string;
   issuerName: string;
@@ -41,15 +55,33 @@ export function keyUrl(origin: string, keyId: string): string {
   return `${origin}/badges/keys/${keyId}`;
 }
 
-/** Das Profil des Ausstellers, wie es unter seiner Adresse abrufbar ist. */
-export function issuerProfile(origin: string, name: string) {
+/**
+ * Die Angaben zum Aussteller, im Badge wie im Profil. "url" ist laut
+ * Spezifikation die Website des Ausstellers; ohne eigene bleibt es die Adresse,
+ * unter der er seine Zertifikate zeigt.
+ */
+function issuerFields(origin: string, name: string, details: IssuerDetails = {}) {
   return {
-    "@context": CONTEXT,
     id: issuerUrl(origin),
     type: ["Profile"],
     name,
-    url: origin,
+    url: details.website || origin,
+    ...(details.about ? { description: details.about } : {}),
+    ...(details.imageUrl ? { image: { id: details.imageUrl, type: "Image" } } : {}),
   };
+}
+
+/** Das Profil des Ausstellers, wie es unter seiner Adresse abrufbar ist. */
+export function issuerProfile(origin: string, name: string, details?: IssuerDetails) {
+  return { "@context": CONTEXT, ...issuerFields(origin, name, details) };
+}
+
+/** Beschreibung der Leistung; die Lernziele hängen als Liste darunter. */
+function achievementDescription(input: BadgeInput): string {
+  const intro = input.description || `Teilnahme an der Weiterbildung „${input.courseTitle}“.`;
+  const outcomes = input.learningOutcomes ?? [];
+  if (outcomes.length === 0) return intro;
+  return `${intro}\n\nLernziele:\n${outcomes.map((outcome) => `- ${outcome}`).join("\n")}`;
 }
 
 /** Bildet aus einer Zeichenkette eine stabile UUID-förmige Kennung. */
@@ -73,12 +105,7 @@ export function buildCredential(input: BadgeInput) {
     "@context": CONTEXT,
     id: `urn:uuid:${input.certificateId}`,
     type: ["VerifiableCredential", "OpenBadgeCredential"],
-    issuer: {
-      id: issuerUrl(input.origin),
-      type: ["Profile"],
-      name: input.issuerName,
-      url: input.origin,
-    },
+    issuer: issuerFields(input.origin, input.issuerName, input.issuer),
     validFrom: `${input.issuedOn.toISOString().slice(0, 10)}T00:00:00Z`,
     name: input.courseTitle,
     credentialSubject: {
@@ -104,11 +131,14 @@ export function buildCredential(input: BadgeInput) {
         id: `urn:uuid:${input.issuanceId}`,
         type: ["Achievement"],
         name: input.courseTitle,
-        description:
-          input.description || `Teilnahme an der Weiterbildung „${input.courseTitle}“.`,
+        description: achievementDescription(input),
         criteria: {
-          narrative: `${input.issuerName} bestätigt die Teilnahme an der Weiterbildung „${input.courseTitle}“.`,
+          narrative:
+            input.criteria ||
+            `${input.issuerName} bestätigt die Teilnahme an der Weiterbildung „${input.courseTitle}“.`,
         },
+        ...(input.ects ? { creditsAvailable: input.ects } : {}),
+        ...(input.topics?.length ? { tag: input.topics } : {}),
       },
     },
     credentialSchema: [SCHEMA],

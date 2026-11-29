@@ -8,6 +8,12 @@ import {
   PLACEHOLDERS,
   type Design,
 } from "@/lib/certificates/design";
+import {
+  COURSE_DETAIL_LIMITS,
+  splitLines,
+  splitTopics,
+  type CourseDetails,
+} from "@/lib/certificates/course-details";
 import { certificatePlugins } from "@/lib/certificates/plugins";
 
 type Status = { tone: "info" | "error"; text: string } | null;
@@ -21,11 +27,12 @@ function readAsDataUrl(file: File): Promise<string> {
   });
 }
 
-/** Editor für eine Vorlage: Name, Beschreibung und die Gestaltung mit pdfme. */
+/** Editor für eine Vorlage: Name, Angaben für die Zertifikatsseite und die Gestaltung mit pdfme. */
 export function TemplateEditor(props: {
   id: string;
   name: string;
   description: string;
+  details: CourseDetails;
   design: Design;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -33,6 +40,14 @@ export function TemplateEditor(props: {
   const initialDesign = useRef(props.design);
   const [name, setName] = useState(props.name);
   const [description, setDescription] = useState(props.description);
+  const [outcomes, setOutcomes] = useState(props.details.learningOutcomes.join("\n"));
+  const [topics, setTopics] = useState(props.details.topics.join(", "));
+  const [criteria, setCriteria] = useState(props.details.criteria);
+  const [format, setFormat] = useState(props.details.format);
+  const [workload, setWorkload] = useState(props.details.workload);
+  const [ects, setEcts] = useState(
+    props.details.ects === null ? "" : String(props.details.ects).replace(".", ","),
+  );
   const [ready, setReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,7 +94,19 @@ export function TemplateEditor(props: {
       const response = await fetch(`/admin/vorlagen/${props.id}/save`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, description, design: designer.current.getTemplate() }),
+        body: JSON.stringify({
+          name,
+          description,
+          details: {
+            learningOutcomes: splitLines(outcomes),
+            topics: splitTopics(topics),
+            criteria,
+            format,
+            workload,
+            ects,
+          },
+          design: designer.current.getTemplate(),
+        }),
       });
       if (response.ok) {
         setDirty(false);
@@ -147,6 +174,14 @@ export function TemplateEditor(props: {
     } catch {
       setStatus({ tone: "error", text: "Die Datei enthält keine gültige Gestaltung." });
     }
+  }
+
+  /** Für Eingabefelder: Wert übernehmen und als ungespeichert markieren. */
+  function edit(set: (value: string) => void) {
+    return (event: { target: { value: string } }) => {
+      set(event.target.value);
+      setDirty(true);
+    };
   }
 
   const button =
@@ -235,37 +270,111 @@ export function TemplateEditor(props: {
         </div>
 
         <details className="mt-2 text-sm">
-          <summary className="cursor-pointer text-muted">Beschreibung und Platzhalter</summary>
-          <div className="grid gap-6 py-3 md:grid-cols-2">
-            <label className="block">
-              <span className="font-medium">Beschreibung des Leistungsnachweises</span>
-              <textarea
-                className={`${input} mt-1.5 block h-32 w-full`}
-                value={description}
-                maxLength={MAX_DESCRIPTION_LENGTH}
-                onChange={(event) => {
-                  setDescription(event.target.value);
-                  setDirty(true);
-                }}
-              />
-              <span className="mt-1.5 block text-muted">
-                Erscheint später auf der öffentlichen Zertifikatsseite, nicht im PDF.
-              </span>
-            </label>
-            <div>
-              <p className="font-medium">Platzhalter</p>
-              <p className="mt-1.5 text-muted">
-                In einem Feld „Text mit Platzhaltern“ werden sie beim Ausstellen ersetzt.
-              </p>
-              <dl className="mt-2 space-y-1">
-                {PLACEHOLDERS.map((placeholder) => (
-                  <div key={placeholder.key} className="flex gap-3">
-                    <dt className="w-24 font-mono">{`{${placeholder.key}}`}</dt>
-                    <dd className="text-muted">{placeholder.label}</dd>
-                  </div>
-                ))}
-              </dl>
+          <summary className="cursor-pointer text-muted">
+            Angaben für die Zertifikatsseite und Platzhalter
+          </summary>
+          <div className="max-h-[60vh] overflow-y-auto py-3">
+            <p className="text-muted">
+              Diese Angaben stehen auf der öffentlichen Zertifikatsseite und im Open Badge, nicht
+              im PDF. Alle sind freiwillig. Eine Kohorte übernimmt sie mit dem ersten Zertifikat.
+            </p>
+            <div className="mt-3 grid gap-x-6 gap-y-4 md:grid-cols-2">
+              <label className="block">
+                <span className="font-medium">Kurzbeschreibung</span>
+                <textarea
+                  className={`${input} mt-1.5 block h-28 w-full`}
+                  value={description}
+                  maxLength={MAX_DESCRIPTION_LENGTH}
+                  onChange={edit(setDescription)}
+                />
+                <span className="mt-1 block text-muted">
+                  Worum es in der Weiterbildung geht, in wenigen Sätzen.
+                </span>
+              </label>
+              <label className="block">
+                <span className="font-medium">Lernziele</span>
+                <textarea
+                  className={`${input} mt-1.5 block h-28 w-full`}
+                  value={outcomes}
+                  placeholder={"Generative KI im Arbeitsalltag einsetzen\nRisiken und Rechtslage einschätzen"}
+                  onChange={edit(setOutcomes)}
+                />
+                <span className="mt-1 block text-muted">
+                  Eines pro Zeile, höchstens {COURSE_DETAIL_LIMITS.learningOutcomes.items}.
+                </span>
+              </label>
+              <label className="block">
+                <span className="font-medium">Leistungsnachweis</span>
+                <textarea
+                  className={`${input} mt-1.5 block h-20 w-full`}
+                  value={criteria}
+                  maxLength={COURSE_DETAIL_LIMITS.criteria}
+                  placeholder="Übungen und Abschlussprojekt, mindestens 80 % Anwesenheit"
+                  onChange={edit(setCriteria)}
+                />
+                <span className="mt-1 block text-muted">
+                  Was jemand für das Zertifikat geleistet haben muss.
+                </span>
+              </label>
+              <label className="block">
+                <span className="font-medium">Themen</span>
+                <textarea
+                  className={`${input} mt-1.5 block h-20 w-full`}
+                  value={topics}
+                  placeholder="Sprachmodelle, Prompting, Ethik und Recht"
+                  onChange={edit(setTopics)}
+                />
+                <span className="mt-1 block text-muted">
+                  Schlagworte, getrennt durch Komma, höchstens{" "}
+                  {COURSE_DETAIL_LIMITS.topics.items}.
+                </span>
+              </label>
+              <label className="block">
+                <span className="font-medium">Format</span>
+                <input
+                  className={`${input} mt-1.5 block w-full`}
+                  value={format}
+                  maxLength={COURSE_DETAIL_LIMITS.format}
+                  placeholder="Projektseminar in Präsenz"
+                  onChange={edit(setFormat)}
+                />
+              </label>
+              <div className="flex gap-3">
+                <label className="block w-24 shrink-0">
+                  <span className="font-medium">ECTS</span>
+                  <input
+                    className={`${input} mt-1.5 block w-full`}
+                    value={ects}
+                    inputMode="decimal"
+                    placeholder="2,5"
+                    onChange={edit(setEcts)}
+                  />
+                </label>
+                <label className="block min-w-0 flex-1">
+                  <span className="font-medium">Weiterer Umfang</span>
+                  <input
+                    className={`${input} mt-1.5 block w-full`}
+                    value={workload}
+                    maxLength={COURSE_DETAIL_LIMITS.workload}
+                    placeholder="2 SWS, 60 Stunden"
+                    onChange={edit(setWorkload)}
+                  />
+                </label>
+              </div>
             </div>
+
+            <p className="mt-5 font-medium">Platzhalter im PDF</p>
+            <p className="mt-1 text-muted">
+              In einem Feld „Text mit Platzhaltern“ werden sie beim Ausstellen ersetzt.
+            </p>
+            <dl className="mt-2 space-y-1">
+              {PLACEHOLDERS.map((placeholder) => (
+                <div key={placeholder.key} className="flex gap-3">
+                  <dt className="w-24 font-mono">{`{${placeholder.key}}`}</dt>
+                  <dd className="text-muted">{placeholder.label}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </details>
       </header>

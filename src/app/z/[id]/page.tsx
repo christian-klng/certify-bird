@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getRequestContext } from "@/lib/auth/request";
+import { formatPeriod, formatScope } from "@/lib/certificates/course-details";
 import { parseDescription, type DescriptionBlock } from "@/lib/certificates/description";
 import { findPublishedCertificate } from "@/lib/certificates/public";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import { getCurrentTenant } from "@/lib/current-tenant";
+import { displayWebsite } from "@/lib/organization-profile";
+import { findProfile } from "@/lib/organization-profile-store";
 import { CopyLinkButton } from "./copy-link";
 
 async function load(params: PageProps<"/z/[id]">["params"]) {
@@ -45,14 +48,48 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
   const certificate = await load(props.params);
   if (!certificate) notFound();
   const { issuance } = certificate;
-  const { origin } = await getRequestContext();
+  const [{ origin }, profile] = await Promise.all([
+    getRequestContext(),
+    findProfile(certificate.organizationId),
+  ]);
   const host = origin ? new URL(origin).host : null;
   const description = parseDescription(issuance.description);
+  const period = formatPeriod(issuance.startsOn, issuance.endsOn);
+  const scope = formatScope(issuance);
+  const facts = [
+    { label: "Ausgestellt am", value: formatIssueDate(issuance.issuedOn) },
+    period && { label: "Zeitraum", value: period },
+    scope && { label: "Umfang", value: scope },
+    issuance.format && { label: "Format", value: issuance.format },
+  ].filter((fact): fact is { label: string; value: string } => Boolean(fact));
+  // Mit nur einer Angabe sähe die Kachelreihe leer aus; dann steht der Anbieter daneben.
+  if (facts.length === 1) facts.push({ label: "Ausgestellt von", value: issuance.issuerName });
 
   return (
     <article>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-        <p className="font-medium">{issuance.issuerName}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          {profile?.logoPath && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.logoPath}
+              alt=""
+              className="h-10 w-auto max-w-32 shrink-0 object-contain"
+            />
+          )}
+          <p className="min-w-0">
+            <span className="block font-medium">{issuance.issuerName}</span>
+            {profile?.website && (
+              <a
+                href={profile.website}
+                rel="noopener"
+                className="block truncate text-sm text-muted hover:text-foreground hover:underline"
+              >
+                {displayWebsite(profile.website)}
+              </a>
+            )}
+          </p>
+        </div>
         <p className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-800">
           <CheckIcon />
           Echtes Zertifikat
@@ -60,8 +97,8 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
       </header>
 
       {/*
-        Schmal: Kopf, Vorschau, Beschreibung untereinander.
-        Breit: Kopf und Beschreibung links, Vorschau und Echtheit rechts. Die
+        Schmal: Kopf, Vorschau, Inhalt untereinander.
+        Breit: Kopf und Inhalt links, Vorschau und Echtheit rechts. Die
         rechte Spalte überspannt beide Zeilen; die zweite Zeile ist flexibel,
         damit die Höhe der rechten Spalte den Kopf nicht auseinanderzieht.
       */}
@@ -74,8 +111,9 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
           <p className="mt-3 text-xl font-medium">{issuance.courseTitle}</p>
 
           <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-            <Fact label="Ausgestellt am" value={formatIssueDate(issuance.issuedOn)} />
-            <Fact label="Ausgestellt von" value={issuance.issuerName} />
+            {facts.map((fact) => (
+              <Fact key={fact.label} label={fact.label} value={fact.value} />
+            ))}
           </dl>
         </div>
 
@@ -110,16 +148,77 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
               <p className="mt-0.5 break-all font-mono text-xs">{certificate.id}</p>
             </section>
 
+            {profile && (profile.about || profile.website) && (
+              <section className="rounded-md border border-border px-4 py-3 text-sm">
+                <h2 className="font-medium">Über {issuance.issuerName}</h2>
+                {profile.about && (
+                  <p className="mt-1.5 whitespace-pre-line text-muted">{profile.about}</p>
+                )}
+                {profile.website && (
+                  <p className="mt-2">
+                    <a
+                      href={profile.website}
+                      rel="noopener"
+                      className="text-primary-strong underline underline-offset-2 hover:no-underline"
+                    >
+                      {displayWebsite(profile.website)}
+                    </a>
+                  </p>
+                )}
+              </section>
+            )}
+
             <CopyLinkButton />
           </div>
         </aside>
 
-        {description.length > 0 && (
-          <section className="lg:col-start-1 lg:row-start-2">
-            <h2 className="text-lg font-semibold">Was das Zertifikat bescheinigt</h2>
-            <Description blocks={description} />
-          </section>
-        )}
+        <div className="space-y-10 lg:col-start-1 lg:row-start-2">
+          {description.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold">Worum es geht</h2>
+              <Description blocks={description} />
+            </section>
+          )}
+
+          {issuance.learningOutcomes.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold">Lernziele</h2>
+              <ul className="mt-3 space-y-2">
+                {issuance.learningOutcomes.map((outcome) => (
+                  <li key={outcome} className="flex gap-2.5 leading-relaxed">
+                    <span className="mt-1 shrink-0 text-primary-strong">
+                      <CheckIcon />
+                    </span>
+                    {outcome}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {issuance.topics.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold">Themen</h2>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {issuance.topics.map((topic) => (
+                  <li
+                    key={topic}
+                    className="rounded-md border border-border px-2.5 py-1 text-sm text-muted"
+                  >
+                    {topic}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {issuance.criteria && (
+            <section>
+              <h2 className="text-lg font-semibold">Leistungsnachweis</h2>
+              <p className="mt-3 whitespace-pre-line leading-relaxed">{issuance.criteria}</p>
+            </section>
+          )}
+        </div>
       </div>
     </article>
   );

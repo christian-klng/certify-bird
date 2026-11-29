@@ -53,6 +53,37 @@ describe("buildCredential", () => {
     );
   });
 
+  it("übernimmt die freiwilligen Angaben zur Weiterbildung und zum Anbieter", () => {
+    const full = buildCredential({
+      ...input,
+      description: "Ein Kurs.",
+      learningOutcomes: ["Moderieren", "Visualisieren"],
+      topics: ["Moderation"],
+      criteria: "Abschlussprojekt",
+      ects: 2.5,
+      issuer: {
+        website: "https://akademie.de/",
+        about: "Wir bilden aus.",
+        imageUrl: "https://zertifikate.akademie.de/anbieter/logo?v=1",
+      },
+    });
+    const { achievement } = full.credentialSubject;
+    expect(achievement.description).toBe("Ein Kurs.\n\nLernziele:\n- Moderieren\n- Visualisieren");
+    expect(achievement.criteria.narrative).toBe("Abschlussprojekt");
+    expect(achievement).toMatchObject({ creditsAvailable: 2.5, tag: ["Moderation"] });
+    expect(full.issuer).toMatchObject({
+      url: "https://akademie.de/",
+      description: "Wir bilden aus.",
+      image: { id: "https://zertifikate.akademie.de/anbieter/logo?v=1", type: "Image" },
+    });
+  });
+
+  it("lässt fehlende Angaben weg", () => {
+    expect(credential.issuer.url).toBe(input.origin);
+    expect(credential.issuer).not.toHaveProperty("image");
+    expect(credential.credentialSubject.achievement).not.toHaveProperty("tag");
+  });
+
   it("verwendet im Profil dieselbe Aussteller-Adresse", () => {
     expect(issuerProfile(input.origin, "Akademie Müller").id).toBe(credential.issuer.id);
   });

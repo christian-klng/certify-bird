@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Heading, Notice, TextLink, WidePage } from "@/components/ui";
 import { getCurrentMember } from "@/lib/auth/request";
+import { formatPeriod } from "@/lib/certificates/course-details";
 import { findIssuance } from "@/lib/certificates/issuances";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import {
@@ -128,6 +129,17 @@ async function Issuance(props: {
       {"quizRemoved" in query && (
         <Notice>Die Kohorte verlangt kein Quiz mehr. Zertifikate stellst du selbst aus.</Notice>
       )}
+      {"periodSet" in query && <Notice>Der Zeitraum ist gespeichert.</Notice>}
+      {query.error === "period" && (
+        <Notice tone="error">
+          Bitte gib den Zeitraum als gültiges Datum an; das Ende darf nicht vor dem Anfang liegen.
+        </Notice>
+      )}
+      {query.error === "period-issued" && (
+        <Notice tone="error">
+          Die Kohorte hat schon Zertifikate. Der Zeitraum lässt sich nicht mehr ändern.
+        </Notice>
+      )}
       {"deadlineExtended" in query && (
         <Notice>
           Die Frist ist verlängert. Die Person bekommt dazu keine E-Mail; sag ihr bitte Bescheid.
@@ -177,6 +189,55 @@ async function Issuance(props: {
         )}
         <p className="mt-2 text-sm text-muted">
           Ausgestellte Zertifikate bleiben, wie sie sind.
+        </p>
+      </section>
+
+      <section className="mt-4 rounded-md border border-border px-4 py-3 text-sm">
+        <p>
+          <span className="font-medium">Zeitraum:</span>{" "}
+          {formatPeriod(issuance.startsOn, issuance.endsOn) || "keine Angabe"}
+        </p>
+        {count === 0 ? (
+          <form
+            method="post"
+            action={`${base}/zeitraum`}
+            className="mt-2 flex flex-wrap items-center gap-2"
+          >
+            <input
+              type="date"
+              name="startsOn"
+              aria-label="Beginn"
+              defaultValue={issuance.startsOn?.toISOString().slice(0, 10)}
+              className="rounded-md border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
+            />
+            <span className="text-muted">bis</span>
+            <input
+              type="date"
+              name="endsOn"
+              aria-label="Ende"
+              defaultValue={issuance.endsOn?.toISOString().slice(0, 10)}
+              className="rounded-md border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              type="submit"
+              className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-primary/10"
+            >
+              Zeitraum speichern
+            </button>
+          </form>
+        ) : null}
+        <p className="mt-2 text-muted">
+          Der Zeitraum steht auf der öffentlichen Zertifikatsseite, dazu Beschreibung, Lernziele,
+          Themen, Leistungsnachweis und Umfang aus{" "}
+          {issuance.template ? (
+            <TextLink href={`/admin/vorlagen/${issuance.template.id}`}>der Vorlage</TextLink>
+          ) : (
+            "der Vorlage"
+          )}
+          .{" "}
+          {count === 0
+            ? "Mit dem ersten Zertifikat stehen alle diese Angaben fest."
+            : "Sie stehen fest, seit das erste Zertifikat ausgestellt ist."}
         </p>
       </section>
 

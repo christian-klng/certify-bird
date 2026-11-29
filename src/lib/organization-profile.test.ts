@@ -1,0 +1,50 @@
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import { displayWebsite, normalizeAbout, normalizeWebsite, processLogo } from "./organization-profile";
+
+describe("normalizeWebsite", () => {
+  it("ergänzt https:// und lässt leere Angaben leer", () => {
+    expect(normalizeWebsite("ai-up.club")).toBe("https://ai-up.club/");
+    expect(normalizeWebsite("  https://www.akademie.de/kurse ")).toBe("https://www.akademie.de/kurse");
+    expect(normalizeWebsite("")).toBeNull();
+    expect(normalizeWebsite(undefined)).toBeNull();
+  });
+
+  it("lehnt andere Protokolle und Unbrauchbares ab", () => {
+    expect(normalizeWebsite("javascript:alert(1)")).toBeUndefined();
+    expect(normalizeWebsite("ftp://akademie.de")).toBeUndefined();
+    expect(normalizeWebsite("localhost")).toBeUndefined();
+    expect(normalizeWebsite("https://nutzer:geheim@akademie.de")).toBeUndefined();
+    expect(normalizeWebsite(`https://${"a".repeat(200)}.de`)).toBeUndefined();
+  });
+
+  it("zeigt die Adresse ohne Protokoll", () => {
+    expect(displayWebsite("https://ai-up.club/")).toBe("ai-up.club");
+    expect(displayWebsite("https://www.akademie.de/kurse")).toBe("www.akademie.de/kurse");
+  });
+});
+
+describe("normalizeAbout", () => {
+  it("kürzt Leerraum und begrenzt die Länge", () => {
+    expect(normalizeAbout("  Wir bilden aus.\r\n ")).toBe("Wir bilden aus.");
+    expect(normalizeAbout("x".repeat(601))).toBeNull();
+  });
+});
+
+describe("processLogo", () => {
+  it("verkleinert ein großes Bild und liefert PNG", async () => {
+    const jpeg = await sharp({
+      create: { width: 1600, height: 800, channels: 3, background: "#1f7fc0" },
+    })
+      .jpeg()
+      .toBuffer();
+    const logo = await processLogo(new Uint8Array(jpeg));
+    expect(logo).not.toBeNull();
+    const meta = await sharp(Buffer.from(logo!)).metadata();
+    expect(meta).toMatchObject({ format: "png", width: 400, height: 200 });
+  });
+
+  it("lehnt Dateien ab, die kein Bild sind", async () => {
+    expect(await processLogo(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+  });
+});

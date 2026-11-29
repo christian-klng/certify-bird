@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "../db";
+import { pickCourseDetails } from "./course-details";
 import type { Design, PlaceholderValues } from "./design";
 import type { QuizContent } from "../quizzes/quiz";
 import { quizContent } from "../quizzes/store";
@@ -53,6 +54,8 @@ export async function createIssuance(
     quizId: string | null;
     courseTitle: string;
     issuedOn: Date;
+    startsOn: Date | null;
+    endsOn: Date | null;
     recipients: Recipient[];
   },
 ): Promise<CreateResult> {
@@ -78,8 +81,11 @@ export async function createIssuance(
       courseTitle: input.courseTitle,
       issuerName: organization.name,
       issuedOn: input.issuedOn,
+      startsOn: input.startsOn,
+      endsOn: input.endsOn,
       // Vorläufige Kopie; maßgeblich ist der Stand beim ersten Zertifikat (freezeTemplate).
       description: template.description,
+      ...pickCourseDetails(template),
       design: template.design as object,
       ...(quiz ? { quizId: quiz.id, quiz: quiz.content as object } : {}),
       candidates: {
@@ -205,14 +211,31 @@ export async function freezeTemplate(
   if (existing > 0) return;
   const issuance = await tx.issuance.findFirst({
     where: { id: issuanceId, organizationId },
-    select: { template: { select: { description: true, design: true } } },
+    select: {
+      template: {
+        select: {
+          description: true,
+          design: true,
+          learningOutcomes: true,
+          topics: true,
+          criteria: true,
+          format: true,
+          workload: true,
+          ects: true,
+        },
+      },
+    },
   });
   if (!issuance) return;
   await tx.issuance.update({
     where: { id: issuanceId },
     data: {
       ...(issuance.template
-        ? { description: issuance.template.description, design: issuance.template.design as object }
+        ? {
+            description: issuance.template.description,
+            ...pickCourseDetails(issuance.template),
+            design: issuance.template.design as object,
+          }
         : {}),
       ...(issuedOn ? { issuedOn } : {}),
     },
@@ -260,6 +283,29 @@ export async function issueCertificates(
       where: { issuanceId, id: { in: candidates.map((c) => c.id) } },
     });
     return { ok: true, issued: candidates.length };
+  });
+}
+
+export type PeriodResult = { ok: true } | { ok: false; reason: "not-found" | "issued" };
+
+/**
+ * Ändert den Zeitraum einer Kohorte. Wie das Ausstellungsdatum steht er fest,
+ * sobald es ein Zertifikat gibt: Ausgestellte Zertifikate ändern sich nicht.
+ */
+export async function setIssuancePeriod(
+  organizationId: string,
+  issuanceId: string,
+  period: { startsOn: Date | null; endsOn: Date | null },
+): Promise<PeriodResult> {
+  return db().$transaction(async (tx) => {
+    const issuance = await tx.issuance.findFirst({
+      where: { id: issuanceId, organizationId },
+      select: { _count: { select: { certificates: true } } },
+    });
+    if (!issuance) return { ok: false, reason: "not-found" };
+    if (issuance._count.certificates > 0) return { ok: false, reason: "issued" };
+    await tx.issuance.update({ where: { id: issuanceId }, data: period });
+    return { ok: true };
   });
 }
 

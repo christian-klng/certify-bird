@@ -38,6 +38,11 @@ async function Admin() {
         <li>
           <TextLink href="/admin/zertifikate">Kohorten und Zertifikate</TextLink>
         </li>
+        {member.role === "OWNER" && (
+          <li>
+            <TextLink href="/admin/profil">Profil des Anbieters</TextLink>
+          </li>
+        )}
         {showDomain && (
           <li>
             <TextLink href="/admin/domain">Eigene Domain</TextLink>

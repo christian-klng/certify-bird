@@ -1,3 +1,4 @@
+import { readPeriod } from "@/lib/certificates/course-details";
 import { createIssuance, MAX_COURSE_TITLE_LENGTH } from "@/lib/certificates/issuances";
 import { parseIssueDate } from "@/lib/certificates/recipients";
 import { issueError, readRecipients, type IssueResponse } from "@/lib/certificates/recipients-request";
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
   const issuedOn = parseIssueDate(body.issuedOn);
   if (!issuedOn) return issueError("Bitte wähle ein Ausstellungsdatum.");
   if (typeof body.templateId !== "string") return issueError("Bitte wähle eine Vorlage.");
+  const period = readPeriod(body.startsOn, body.endsOn);
+  if (!period.ok) return issueError(period.error);
 
   const quizId = typeof body.quizId === "string" && body.quizId ? body.quizId : null;
 
@@ -28,6 +31,8 @@ export async function POST(request: Request) {
     quizId,
     courseTitle,
     issuedOn,
+    startsOn: period.startsOn,
+    endsOn: period.endsOn,
     recipients,
   });
   if (!issuance.ok) {

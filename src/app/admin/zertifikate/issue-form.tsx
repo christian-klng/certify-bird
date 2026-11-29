@@ -26,6 +26,8 @@ export function IssueForm(props: {
   const [titleEdited, setTitleEdited] = useState(false);
   const [quizId, setQuizId] = useState("");
   const [issuedOn, setIssuedOn] = useState(props.today ?? "");
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
   const [recipients, setRecipients] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ error: string; lines?: string[] } | null>(null);
@@ -40,7 +42,7 @@ export function IssueForm(props: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           templates
-            ? { templateId, quizId: quizId || null, courseTitle, issuedOn, recipients }
+            ? { templateId, quizId: quizId || null, courseTitle, issuedOn, startsOn, endsOn, recipients }
             : { recipients },
         ),
       });
@@ -114,6 +116,30 @@ export function IssueForm(props: {
               Steht auf den Zertifikaten. Ohne Quiz kannst du es beim Ausstellen noch ändern.
             </span>
           </label>
+          <fieldset className="mt-5">
+            <legend className="text-sm font-medium">Zeitraum (freiwillig)</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                aria-label="Beginn"
+                className={`${input} max-w-48`}
+                value={startsOn}
+                onChange={(event) => setStartsOn(event.target.value)}
+              />
+              <span className="mt-1.5 text-muted">bis</span>
+              <input
+                type="date"
+                aria-label="Ende"
+                className={`${input} max-w-48`}
+                value={endsOn}
+                min={startsOn || undefined}
+                onChange={(event) => setEndsOn(event.target.value)}
+              />
+            </div>
+            <span className="mt-1.5 block text-sm text-muted">
+              Wann der Kurs stattfand. Steht auf der öffentlichen Zertifikatsseite.
+            </span>
+          </fieldset>
           {props.quizzes && props.quizzes.length > 0 && (
             <label className="mt-5 block">
               <span className="text-sm font-medium">Leistungsnachweis</span>

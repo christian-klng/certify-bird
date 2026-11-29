@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getCurrentMember } from "@/lib/auth/request";
+import { pickCourseDetails } from "@/lib/certificates/course-details";
 import type { Design } from "@/lib/certificates/design";
 import { findTemplate } from "@/lib/certificates/templates";
 import { TemplateEditor } from "./editor";
@@ -27,6 +28,7 @@ async function Template(props: { params: PageProps<"/admin/vorlagen/[id]">["para
       id={template.id}
       name={template.name}
       description={template.description}
+      details={pickCourseDetails(template)}
       design={template.design as unknown as Design}
     />
   );

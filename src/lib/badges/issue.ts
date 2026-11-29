@@ -1,3 +1,4 @@
+import { findProfile } from "../organization-profile-store";
 import { buildCredential, keyUrl, signCredential } from "./credential";
 import { getOrCreateSigningKey } from "./keys";
 
@@ -15,10 +16,17 @@ export async function signedBadge(
       courseTitle: string;
       description: string;
       issuedOn: Date;
+      learningOutcomes: string[];
+      topics: string[];
+      criteria: string;
+      ects: number | null;
     };
   },
 ): Promise<string> {
-  const key = await getOrCreateSigningKey(certificate.organizationId);
+  const [key, profile] = await Promise.all([
+    getOrCreateSigningKey(certificate.organizationId),
+    findProfile(certificate.organizationId),
+  ]);
   const credential = buildCredential({
     origin,
     certificateId: certificate.id,
@@ -29,6 +37,17 @@ export async function signedBadge(
     issuedOn: certificate.issuance.issuedOn,
     recipientName: certificate.recipientName,
     recipientEmail: certificate.recipientEmail,
+    learningOutcomes: certificate.issuance.learningOutcomes,
+    topics: certificate.issuance.topics,
+    criteria: certificate.issuance.criteria,
+    ects: certificate.issuance.ects,
+    issuer: profile
+      ? {
+          website: profile.website,
+          about: profile.about,
+          imageUrl: profile.logoPath ? `${origin}${profile.logoPath}` : null,
+        }
+      : undefined,
   });
   return signCredential(credential, key.privateJwk, keyUrl(origin, key.id));
 }

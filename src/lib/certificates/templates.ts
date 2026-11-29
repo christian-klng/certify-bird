@@ -1,4 +1,5 @@
 import { db } from "../db";
+import type { CourseDetails } from "./course-details";
 import { starterDesign, type Design } from "./design";
 
 // Alle Zugriffe sind auf den Mandanten beschränkt: Eine fremde ID findet nichts.
@@ -26,11 +27,16 @@ export function createTemplate(organizationId: string, name: string) {
 export async function updateTemplate(
   organizationId: string,
   id: string,
-  data: { name: string; description: string; design: Design },
+  data: { name: string; description: string; details: CourseDetails; design: Design },
 ): Promise<boolean> {
   const result = await db().certificateTemplate.updateMany({
     where: { id, organizationId },
-    data: { name: data.name, description: data.description, design: data.design as object },
+    data: {
+      name: data.name,
+      description: data.description,
+      ...data.details,
+      design: data.design as object,
+    },
   });
   return result.count === 1;
 }

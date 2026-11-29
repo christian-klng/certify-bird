@@ -107,6 +107,20 @@ Widerruf werden mit Zeitpunkt und Fassung des Einwilligungstexts festgehalten.
 Der Text steht in `src/lib/certificates/consent.ts` und sollte vor dem
 Produktivbetrieb rechtlich geprüft werden.
 
+Was die öffentliche Seite zeigt, kommt aus drei Quellen, alle Angaben sind
+freiwillig:
+
+- **Vorlage:** Kurzbeschreibung, Lernziele, Themen, Leistungsnachweis, Format
+  und Umfang (ECTS und weiterer Umfang als Text).
+- **Kohorte:** Titel, Ausstellungsdatum und Zeitraum.
+- **Profil des Anbieters** (`/admin/profil`, nur für Inhaber): Logo, Website
+  und Kurzprofil. Das Logo wird beim Hochladen verkleinert und als PNG neu
+  kodiert und ist unter `/anbieter/logo` öffentlich.
+
+Mit dem ersten Zertifikat übernimmt die Kohorte die Angaben der Vorlage; danach
+ändern sich ausgestellte Zertifikate nicht mehr, auch der Zeitraum nicht. Das
+Profil des Anbieters gilt dagegen immer in seiner aktuellen Fassung.
+
 ## Open Badges
 
 Jedes Zertifikat gibt es auch als Open Badge nach
@@ -120,6 +134,9 @@ Credential, das der Bildungsanbieter digital signiert (JWT, RS256).
   geheime Teil liegt in der Datenbank der Instanz; wer die Datenbank sichert,
   sichert auch ihn.
 - Die E-Mail-Adresse der Person steht nur als gesalzener Hash im Badge.
+- Lernziele, Themen (`tag`), Leistungsnachweis (`criteria`) und ECTS
+  (`creditsAvailable`) aus der Vorlage stehen im Badge, Website, Kurzprofil und
+  Logo des Anbieters im Profil des Ausstellers.
 - Teilnehmende laden ihr Badge unter „Meine Zertifikate" herunter und geben es
   selbst weiter. Die öffentliche Zertifikatsseite bietet weder das Badge noch
   das PDF zum Download an, sondern nur ein verkleinertes Bild des Zertifikats.

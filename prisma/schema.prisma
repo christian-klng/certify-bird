@@ -20,6 +20,13 @@ model Organization {
   customDomain           String?   @unique
   customDomainVerifiedAt DateTime?
 
+  /// Profil des Anbieters für die öffentliche Zertifikatsseite und das Open Badge.
+  /// Website mit https://, Kurzprofil als reiner Text.
+  website String?
+  about   String  @default("")
+  /// Logo als PNG, beim Hochladen verkleinert und neu kodiert.
+  logo    Bytes?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -131,6 +138,19 @@ model CertificateTemplate {
   /// Zertifikatsseite und das Open Badge).
   description String @default("")
 
+  /// Angaben zur Weiterbildung für die öffentliche Zertifikatsseite und das
+  /// Open Badge (siehe src/lib/certificates/course-details.ts).
+  learningOutcomes String[] @default([])
+  topics           String[] @default([])
+  /// Wie der Leistungsnachweis erbracht wird.
+  criteria         String   @default("")
+  /// Form der Weiterbildung, z. B. "Projektseminar in Präsenz".
+  format           String   @default("")
+  /// Umfang als Text, z. B. "2 SWS, 60 Stunden".
+  workload         String   @default("")
+  /// Leistungspunkte nach ECTS.
+  ects             Float?
+
   /// Gestaltung im Format von pdfme: Seitengröße oder Hintergrund-PDF und Felder.
   design Json
 
@@ -163,9 +183,26 @@ model Issuance {
   /// Ausstellungsdatum, Platzhalter {datum}.
   issuedOn    DateTime @db.Date
 
+  /// Zeitraum des Durchgangs; steht wie das Datum mit dem ersten Zertifikat fest.
+  startsOn DateTime? @db.Date
+  endsOn   DateTime? @db.Date
+
   /// Kopien aus der Vorlage; maßgeblich ab dem ersten Zertifikat.
   description String
   design      Json
+
+  /// Angaben zur Weiterbildung für die öffentliche Zertifikatsseite und das
+  /// Open Badge (siehe src/lib/certificates/course-details.ts).
+  learningOutcomes String[] @default([])
+  topics           String[] @default([])
+  /// Wie der Leistungsnachweis erbracht wird.
+  criteria         String   @default("")
+  /// Form der Weiterbildung, z. B. "Projektseminar in Präsenz".
+  format           String   @default("")
+  /// Umfang als Text, z. B. "2 SWS, 60 Stunden".
+  workload         String   @default("")
+  /// Leistungspunkte nach ECTS.
+  ects             Float?
 
   /// Das Quiz, das für diese Kohorte verlangt wird; nur zur Orientierung.
   quizId  String?
