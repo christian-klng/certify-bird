@@ -155,3 +155,38 @@ export function attemptsLeft(content: QuizContent, attempts: number): number | n
 export function neededCorrect(content: QuizContent): number {
   return Math.ceil((content.passPercent * content.questions.length) / 100);
 }
+
+/** So viele Tage hat eine Person ab der Einladung Zeit, das Quiz zu bestehen. */
+export const QUIZ_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Frist für eine Einladung, die jetzt verschickt wird. */
+export function quizDeadlineFrom(now: Date): Date {
+  return new Date(now.getTime() + QUIZ_DAYS * DAY_MS);
+}
+
+/**
+ * Neue Frist beim Verlängern: QUIZ_DAYS Tage mehr, gerechnet ab der alten
+ * Frist oder, wenn sie schon abgelaufen ist, ab jetzt.
+ */
+export function extendedQuizDeadline(deadline: Date | null, now: Date): Date {
+  const from = deadline && deadline > now ? deadline : now;
+  return quizDeadlineFrom(from);
+}
+
+/** Ob die Frist vorbei ist. Ohne Frist (noch nicht eingeladen) ist sie es nie. */
+export function quizDeadlinePassed(deadline: Date | null, now: Date): boolean {
+  return deadline !== null && deadline <= now;
+}
+
+const deadlineFormat = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Europe/Berlin",
+});
+
+/** Frist zum Anzeigen in deutscher Zeit: 6. Dezember 2026 um 14:30 Uhr. */
+export function formatQuizDeadline(deadline: Date): string {
+  return `${deadlineFormat.format(deadline)} Uhr`;
+}

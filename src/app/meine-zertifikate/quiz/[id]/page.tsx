@@ -3,7 +3,13 @@ import { Suspense } from "react";
 import { Button, Heading, Notice, TextLink, WidePage } from "@/components/ui";
 import { getCurrentParticipant } from "@/lib/auth/request";
 import { findOwnCandidate } from "@/lib/quizzes/candidates";
-import { attemptsLeft, neededCorrect, publicQuestions } from "@/lib/quizzes/quiz";
+import {
+  attemptsLeft,
+  formatQuizDeadline,
+  neededCorrect,
+  publicQuestions,
+  quizDeadlinePassed,
+} from "@/lib/quizzes/quiz";
 import { issuanceQuiz } from "@/lib/quizzes/store";
 
 export const metadata = { title: "Quiz – Certify Bird", robots: "noindex" };
@@ -35,6 +41,8 @@ async function Quiz(props: {
   const needed = neededCorrect(quiz);
   const left = attemptsLeft(quiz, candidate.attempts);
   const failedJust = "failed" in query && candidate.attempts > 0;
+  const deadline = candidate.quizDeadline;
+  const expired = quizDeadlinePassed(deadline, new Date());
 
   return (
     <>
@@ -50,7 +58,7 @@ async function Quiz(props: {
             : left === 1
               ? "Du hast noch einen Versuch."
               : `Du hast noch ${left} Versuche.`
-        }`}
+        }${deadline && !expired ? ` Möglich bis ${formatQuizDeadline(deadline)}.` : ""}`}
       />
       {failedJust && (
         <Notice tone="error">
@@ -59,7 +67,12 @@ async function Quiz(props: {
         </Notice>
       )}
 
-      {left === 0 ? (
+      {expired ? (
+        <Notice tone="error">
+          Die Frist für dieses Quiz ist abgelaufen. Wende dich bitte an{" "}
+          {candidate.issuance.issuerName}, wenn du es noch machen möchtest.
+        </Notice>
+      ) : left === 0 ? (
         <Notice tone={failedJust ? "info" : "error"}>
           Deine Versuche sind aufgebraucht. Wende dich bitte an {candidate.issuance.issuerName},
           wenn du es noch einmal versuchen möchtest.

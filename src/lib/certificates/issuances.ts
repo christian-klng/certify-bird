@@ -1,3 +1,4 @@
+import { Prisma } from "@/generated/prisma/client";
 import { db } from "../db";
 import type { Design, PlaceholderValues } from "./design";
 import type { QuizContent } from "../quizzes/quiz";
@@ -137,6 +138,52 @@ export async function addRecipients(
     })),
   });
   return { ok: true };
+}
+
+export type QuizChangeResult =
+  | { ok: true }
+  | { ok: false; reason: "not-found" | "no-quiz" | "empty-quiz" };
+
+/**
+ * Setzt, wechselt oder entfernt das Quiz einer Kohorte (quizId null: ohne
+ * Quiz). Die Kohorte bekommt eine frische Kopie, auch wenn es dasselbe Quiz
+ * ist; so lässt sich eine überarbeitete Fassung übernehmen. Ausgestellte
+ * Zertifikate bleiben, wie sie sind. Für die Eingetragenen gilt:
+ *
+ * - Mit neuem Quiz zählen bisherige Versuche nicht mehr. Wer schon eingeladen
+ *   war, behält Einladung und Frist.
+ * - Ohne Quiz warten sie darauf, dass die Verwaltung ausstellt. Einladung,
+ *   Frist und Versuche verfallen, damit ein späteres Quiz neu einlädt.
+ */
+export async function setIssuanceQuiz(
+  organizationId: string,
+  issuanceId: string,
+  quizId: string | null,
+): Promise<QuizChangeResult> {
+  let quiz: { id: string; content: QuizContent } | null = null;
+  if (quizId) {
+    const found = await db().quiz.findFirst({ where: { id: quizId, organizationId } });
+    if (!found) return { ok: false, reason: "no-quiz" };
+    quiz = { id: found.id, content: quizContent(found) };
+    if (quiz.content.questions.length === 0) return { ok: false, reason: "empty-quiz" };
+  }
+
+  return db().$transaction(async (tx) => {
+    const updated = await tx.issuance.updateMany({
+      where: { id: issuanceId, organizationId },
+      data: quiz
+        ? { quizId: quiz.id, quiz: quiz.content as object }
+        : { quizId: null, quiz: Prisma.DbNull },
+    });
+    if (updated.count !== 1) return { ok: false, reason: "not-found" };
+
+    const fresh = { attempts: 0, lastCorrect: null, lastTotal: null };
+    await tx.quizCandidate.updateMany({
+      where: { issuanceId, organizationId },
+      data: quiz ? fresh : { ...fresh, notifiedAt: null, quizDeadline: null },
+    });
+    return { ok: true };
+  });
 }
 
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["$transaction"]>[0]>[0];

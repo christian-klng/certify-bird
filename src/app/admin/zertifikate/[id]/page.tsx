@@ -4,10 +4,17 @@ import { Heading, Notice, TextLink, WidePage } from "@/components/ui";
 import { getCurrentMember } from "@/lib/auth/request";
 import { findIssuance } from "@/lib/certificates/issuances";
 import { formatIssueDate } from "@/lib/certificates/recipients";
-import { attemptsLeft, neededCorrect } from "@/lib/quizzes/quiz";
-import { issuanceQuiz } from "@/lib/quizzes/store";
+import {
+  attemptsLeft,
+  formatQuizDeadline,
+  neededCorrect,
+  QUIZ_DAYS,
+  quizDeadlinePassed,
+} from "@/lib/quizzes/quiz";
+import { issuanceQuiz, listQuizzes, quizContent } from "@/lib/quizzes/store";
 import { ConfirmButton } from "../confirm-button";
 import { IssueForm } from "../issue-form";
+import { QuizChoice } from "../quiz-choice";
 
 export const metadata = { title: "Kohorte – Certify Bird", robots: "noindex" };
 
@@ -29,11 +36,21 @@ async function Issuance(props: {
   if (!member) redirect("/login");
   const { id } = await props.params;
   const query = await props.searchParams;
-  const issuance = await findIssuance(member.organization.id, id);
+  const [issuance, allQuizzes] = await Promise.all([
+    findIssuance(member.organization.id, id),
+    listQuizzes(member.organization.id),
+  ]);
   if (!issuance) notFound();
+  // Nur Quizzes mit Fragen lassen sich einer Kohorte zuordnen.
+  const quizzes = allQuizzes
+    .filter((q) => quizContent(q).questions.length > 0)
+    .map((q) => ({ id: q.id, name: q.name }));
+  const now = new Date();
   const base = `/admin/zertifikate/${issuance.id}`;
   const count = issuance.certificates.length;
   const quiz = issuanceQuiz(issuance);
+  // Die Kohorte hat ein Quiz, das so nicht mehr zur Auswahl steht (gelöscht oder ohne Fragen).
+  const quizOrphaned = quiz !== null && !quizzes.some((q) => q.id === issuance.quizRef?.id);
   const candidates = issuance.candidates;
   // In Kohorten ohne Quiz erfahren Eingetragene erst mit dem Zertifikat davon.
   const invitable = quiz ? candidates : [];
@@ -97,24 +114,71 @@ async function Issuance(props: {
       {"candidateRemoved" in query && <Notice>Die Person wurde ausgetragen.</Notice>}
       {"attemptsReset" in query && <Notice>Die Person kann das Quiz wieder versuchen.</Notice>}
 
-      {quiz && (
-        <p className="mt-6 text-sm">
-          <span className="font-medium">Mit Quiz:</span> {quiz.questions.length}{" "}
-          {quiz.questions.length === 1 ? "Frage" : "Fragen"}, bestanden ab {neededCorrect(quiz)}{" "}
-          richtigen,{" "}
-          {quiz.maxAttempts === null
-            ? "beliebig viele Versuche"
-            : quiz.maxAttempts === 1
-              ? "ein Versuch"
-              : `${quiz.maxAttempts} Versuche`}
-          .{" "}
-          {issuance.quizRef && (
-            <TextLink href={`/admin/quizzes/${issuance.quizRef.id}`}>
-              Quiz „{issuance.quizRef.name}“
-            </TextLink>
+      {query.error === "no-quiz" && <Notice tone="error">Das Quiz gibt es nicht mehr.</Notice>}
+      {query.error === "empty-quiz" && (
+        <Notice tone="error">Das Quiz hat noch keine Fragen.</Notice>
+      )}
+      {"quizSet" in query && (
+        <Notice>
+          Die Kohorte verlangt jetzt das Quiz in seiner aktuellen Fassung.
+          {invitable.some((c) => !c.notifiedAt) &&
+            " Wer noch nicht eingeladen ist, bekommt die Einladung mit der nächsten Benachrichtigung."}
+        </Notice>
+      )}
+      {"quizRemoved" in query && (
+        <Notice>Die Kohorte verlangt kein Quiz mehr. Zertifikate stellst du selbst aus.</Notice>
+      )}
+      {"deadlineExtended" in query && (
+        <Notice>
+          Die Frist ist verlängert. Die Person bekommt dazu keine E-Mail; sag ihr bitte Bescheid.
+        </Notice>
+      )}
+
+      <section className="mt-6 rounded-md border border-border px-4 py-3">
+        <p className="text-sm">
+          {quiz ? (
+            <>
+              <span className="font-medium">Mit Quiz:</span> {quiz.questions.length}{" "}
+              {quiz.questions.length === 1 ? "Frage" : "Fragen"}, bestanden ab{" "}
+              {neededCorrect(quiz)} richtigen,{" "}
+              {quiz.maxAttempts === null
+                ? "beliebig viele Versuche"
+                : quiz.maxAttempts === 1
+                  ? "ein Versuch"
+                  : `${quiz.maxAttempts} Versuche`}
+              , {QUIZ_DAYS} Tage Zeit ab der Einladung.{" "}
+              {issuance.quizRef && (
+                <TextLink href={`/admin/quizzes/${issuance.quizRef.id}`}>
+                  Quiz „{issuance.quizRef.name}“
+                </TextLink>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="font-medium">Ohne Quiz.</span> Mit Quiz bekommen die
+              Teilnehmenden zuerst eine Einladung dazu und ihr Zertifikat von selbst, sobald sie
+              es bestanden haben.
+            </>
           )}
         </p>
-      )}
+        {quizzes.length > 0 || quiz ? (
+          <QuizChoice
+            action={`${base}/quiz`}
+            current={quiz && !quizOrphaned ? (issuance.quizRef?.id ?? "") : ""}
+            orphaned={quizOrphaned}
+            quizzes={quizzes}
+            waiting={candidates.length}
+          />
+        ) : (
+          <p className="mt-2 text-sm text-muted">
+            Lege zuerst unter <TextLink href="/admin/quizzes">Quizzes</TextLink> ein Quiz mit
+            Fragen an.
+          </p>
+        )}
+        <p className="mt-2 text-sm text-muted">
+          Ausgestellte Zertifikate bleiben, wie sie sind.
+        </p>
+      </section>
 
       {pending > 0 && (
         <form
@@ -229,6 +293,8 @@ async function Issuance(props: {
               {candidates.map((candidate) => {
                 const left = attemptsLeft(quiz, candidate.attempts);
                 const candidateBase = `${base}/kandidaten/${candidate.id}`;
+                const deadline = candidate.quizDeadline;
+                const expired = quizDeadlinePassed(deadline, now);
                 return (
                   <li key={candidate.id} className="flex items-baseline gap-4 py-3">
                     <span className="min-w-0 flex-1">
@@ -242,8 +308,25 @@ async function Issuance(props: {
                             : "noch nicht eingeladen"
                           : `${candidate.attempts} ${candidate.attempts === 1 ? "Versuch" : "Versuche"}, zuletzt ${candidate.lastCorrect} von ${candidate.lastTotal} richtig`}
                         {left === 0 && " · keine Versuche mehr"}
+                        {deadline &&
+                          (expired ? (
+                            <span className="text-red-700"> · Frist abgelaufen</span>
+                          ) : (
+                            ` · Frist bis ${formatQuizDeadline(deadline)}`
+                          ))}
                       </span>
                     </span>
+                    {deadline && (
+                      <form method="post" action={`${candidateBase}/extend`}>
+                        <button
+                          type="submit"
+                          title={`${QUIZ_DAYS} Tage mehr, ab ${expired ? "jetzt" : "der bisherigen Frist"}`}
+                          className="text-sm text-primary-strong underline underline-offset-2 hover:no-underline"
+                        >
+                          Frist verlängern
+                        </button>
+                      </form>
+                    )}
                     {candidate.attempts > 0 && quiz.maxAttempts !== null && (
                       <form method="post" action={`${candidateBase}/reset`}>
                         <button

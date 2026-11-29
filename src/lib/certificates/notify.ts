@@ -1,6 +1,7 @@
 import { createInvitationLink, discardLoginToken, INVITATION_DAYS } from "../auth/login";
 import { db } from "../db";
 import { sendMail } from "../mail";
+import { formatQuizDeadline, QUIZ_DAYS, quizDeadlineFrom } from "../quizzes/quiz";
 
 /**
  * Benachrichtigt alle Personen einer Kohorte, die noch keine Mail bekommen
@@ -48,23 +49,31 @@ export async function notifyIssuance(
         db().certificate.update({ where: { id: certificate.id }, data: { notifiedAt: new Date() } }),
       label: `Zertifikat ${certificate.id}`,
     })),
-    ...(issuance.quiz === null ? [] : issuance.candidates).map((candidate) => ({
-      to: candidate.email,
-      subject: `Dein Quiz: ${issuance.courseTitle}`,
-      text: (url: string) => [
-        `Hallo ${candidate.name},`,
-        ``,
-        `${issuance.issuerName} lädt dich zum Quiz für „${issuance.courseTitle}“ ein.`,
-        `Wenn du es bestehst, bekommst du dein Zertifikat.`,
-        `Mit diesem Link meldest du dich ohne Passwort an und kannst das Quiz beantworten:`,
-        ``,
-        url,
-        ...closing,
-      ],
-      markNotified: () =>
-        db().quizCandidate.update({ where: { id: candidate.id }, data: { notifiedAt: new Date() } }),
-      label: `Quiz-Eintrag ${candidate.id}`,
-    })),
+    ...(issuance.quiz === null ? [] : issuance.candidates).map((candidate) => {
+      // Die Frist beginnt mit dem Versand; die Mail nennt sie schon.
+      const deadline = quizDeadlineFrom(new Date());
+      return {
+        to: candidate.email,
+        subject: `Dein Quiz: ${issuance.courseTitle}`,
+        text: (url: string) => [
+          `Hallo ${candidate.name},`,
+          ``,
+          `${issuance.issuerName} lädt dich zum Quiz für „${issuance.courseTitle}“ ein.`,
+          `Wenn du es bestehst, bekommst du dein Zertifikat. Du hast dafür ${QUIZ_DAYS} Tage Zeit,`,
+          `bis zum ${formatQuizDeadline(deadline)}.`,
+          `Mit diesem Link meldest du dich ohne Passwort an und kannst das Quiz beantworten:`,
+          ``,
+          url,
+          ...closing,
+        ],
+        markNotified: () =>
+          db().quizCandidate.update({
+            where: { id: candidate.id },
+            data: { notifiedAt: new Date(), quizDeadline: deadline },
+          }),
+        label: `Quiz-Eintrag ${candidate.id}`,
+      };
+    }),
   ];
 
   let sent = 0;

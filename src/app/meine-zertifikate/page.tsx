@@ -6,7 +6,7 @@ import { consentText } from "@/lib/certificates/consent";
 import { listOwnCertificates } from "@/lib/certificates/portal";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import { listOwnCandidates } from "@/lib/quizzes/candidates";
-import { attemptsLeft } from "@/lib/quizzes/quiz";
+import { attemptsLeft, formatQuizDeadline, quizDeadlinePassed } from "@/lib/quizzes/quiz";
 import { issuanceQuiz } from "@/lib/quizzes/store";
 
 export const metadata = { title: "Meine Zertifikate – Certify Bird", robots: "noindex" };
@@ -33,6 +33,7 @@ async function MyCertificates(props: {
     listOwnCandidates(person.organization.id, person.email),
   ]);
 
+  const now = new Date();
   const smallButton =
     "rounded-md border border-border px-3 py-1.5 text-sm hover:bg-primary/10";
 
@@ -63,16 +64,25 @@ async function MyCertificates(props: {
           {candidates.map((candidate) => {
             const quiz = issuanceQuiz(candidate.issuance);
             const left = quiz ? attemptsLeft(quiz, candidate.attempts) : 0;
+            const expired = quizDeadlinePassed(candidate.quizDeadline, now);
             return (
               <li key={candidate.id} className="rounded-md border border-border px-5 py-4">
                 <h2 className="text-lg font-semibold">{candidate.issuance.courseTitle}</h2>
                 <p className="mt-1 text-sm text-muted">
                   Dein Zertifikat bekommst du, sobald du das Quiz bestanden hast.
+                  {candidate.quizDeadline &&
+                    !expired &&
+                    ` Möglich bis ${formatQuizDeadline(candidate.quizDeadline)}.`}
                   {candidate.attempts > 0 &&
                     ` Letzter Versuch: ${candidate.lastCorrect} von ${candidate.lastTotal} richtig.`}
                 </p>
                 <p className="mt-3 text-sm">
-                  {left === 0 ? (
+                  {expired ? (
+                    <span className="text-muted">
+                      Die Frist ist abgelaufen. Wende dich bitte an{" "}
+                      {candidate.issuance.issuerName}.
+                    </span>
+                  ) : left === 0 ? (
                     <span className="text-muted">
                       Deine Versuche sind aufgebraucht. Wende dich bitte an{" "}
                       {candidate.issuance.issuerName}.

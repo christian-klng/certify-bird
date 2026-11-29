@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   attemptsLeft,
   checkQuiz,
+  extendedQuizDeadline,
+  formatQuizDeadline,
   gradeQuiz,
   neededCorrect,
   publicQuestions,
+  quizDeadlineFrom,
+  quizDeadlinePassed,
   type QuizContent,
 } from "./quiz";
 
@@ -130,5 +134,36 @@ describe("attemptsLeft und neededCorrect", () => {
   it("rundet die nötigen richtigen Antworten auf", () => {
     expect(neededCorrect(content)).toBe(1);
     expect(neededCorrect({ ...content, passPercent: 51 })).toBe(2);
+  });
+});
+
+describe("Frist", () => {
+  const now = new Date("2026-11-29T10:00:00Z");
+
+  it("beginnt mit der Einladung und dauert sieben Tage", () => {
+    expect(quizDeadlineFrom(now).toISOString()).toBe("2026-12-06T10:00:00.000Z");
+  });
+
+  it("ist ohne Einladung nie abgelaufen", () => {
+    expect(quizDeadlinePassed(null, now)).toBe(false);
+  });
+
+  it("ist ab dem genannten Zeitpunkt abgelaufen", () => {
+    expect(quizDeadlinePassed(new Date("2026-11-29T10:00:01Z"), now)).toBe(false);
+    expect(quizDeadlinePassed(now, now)).toBe(true);
+  });
+
+  it("verlängert eine laufende Frist ab ihrem Ende", () => {
+    const running = new Date("2026-12-01T10:00:00Z");
+    expect(extendedQuizDeadline(running, now).toISOString()).toBe("2026-12-08T10:00:00.000Z");
+  });
+
+  it("verlängert eine abgelaufene Frist ab jetzt", () => {
+    const past = new Date("2026-11-20T10:00:00Z");
+    expect(extendedQuizDeadline(past, now).toISOString()).toBe("2026-12-06T10:00:00.000Z");
+  });
+
+  it("zeigt die Frist in deutscher Zeit", () => {
+    expect(formatQuizDeadline(new Date("2026-12-06T10:00:00Z"))).toBe("6. Dezember 2026 um 11:00 Uhr");
   });
 });

@@ -1,6 +1,6 @@
 import { freezeTemplate } from "../certificates/issuances";
 import { db } from "../db";
-import { gradeQuiz, type QuizContent } from "./quiz";
+import { extendedQuizDeadline, gradeQuiz, quizDeadlinePassed, type QuizContent } from "./quiz";
 import { issuanceQuiz, withQuiz } from "./store";
 
 // Teilnehmende sehen genau die Quizzes, zu denen sie beim Mandanten mit ihrer
@@ -27,6 +27,8 @@ export type AttemptResult =
   | { kind: "not-found" }
   /** Alle Versuche sind aufgebraucht; dieser wurde nicht gewertet. */
   | { kind: "exhausted" }
+  /** Die Frist ist abgelaufen; dieser Versuch wurde nicht gewertet. */
+  | { kind: "expired" }
   | { kind: "failed"; correct: number; total: number }
   | { kind: "passed" };
 
@@ -48,16 +50,24 @@ export async function submitAttempt(
     });
     const quiz: QuizContent | null = candidate ? issuanceQuiz(candidate.issuance) : null;
     if (!candidate || !quiz) return { kind: "not-found" };
+    const now = new Date();
+    if (quizDeadlinePassed(candidate.quizDeadline, now)) return { kind: "expired" };
 
     // Den Versuch atomar verbuchen: Gleichzeitige Abgaben können die
     // Höchstzahl nicht überschreiten.
+    // Ebenso die Frist: Sie könnte sich seit dem Lesen geändert haben.
     const claimed = await tx.quizCandidate.updateMany({
-      where: quiz.maxAttempts === null ? where : { ...where, attempts: { lt: quiz.maxAttempts } },
+      where: {
+        ...where,
+        ...(quiz.maxAttempts === null ? {} : { attempts: { lt: quiz.maxAttempts } }),
+        OR: [{ quizDeadline: null }, { quizDeadline: { gt: now } }],
+      },
       data: { attempts: { increment: 1 } },
     });
     if (claimed.count !== 1) {
-      const still = await tx.quizCandidate.findFirst({ where, select: { id: true } });
-      return still ? { kind: "exhausted" } : { kind: "not-found" };
+      const still = await tx.quizCandidate.findFirst({ where, select: { quizDeadline: true } });
+      if (!still) return { kind: "not-found" };
+      return quizDeadlinePassed(still.quizDeadline, now) ? { kind: "expired" } : { kind: "exhausted" };
     }
 
     const result = gradeQuiz(quiz, answers);
@@ -104,5 +114,25 @@ export async function resetAttempts(
   await db().quizCandidate.updateMany({
     where: { id, issuanceId, organizationId },
     data: { attempts: 0, lastCorrect: null, lastTotal: null },
+  });
+}
+
+/**
+ * Verlängert die Frist einer eingeladenen Person (siehe extendedQuizDeadline).
+ * Wer noch nicht eingeladen ist, hat keine Frist; dann geschieht nichts.
+ */
+export async function extendDeadline(
+  organizationId: string,
+  issuanceId: string,
+  id: string,
+): Promise<void> {
+  const candidate = await db().quizCandidate.findFirst({
+    where: { id, issuanceId, organizationId, quizDeadline: { not: null } },
+    select: { quizDeadline: true },
+  });
+  if (!candidate) return;
+  await db().quizCandidate.updateMany({
+    where: { id, issuanceId, organizationId },
+    data: { quizDeadline: extendedQuizDeadline(candidate.quizDeadline, new Date()) },
   });
 }

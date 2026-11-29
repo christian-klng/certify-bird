@@ -34,6 +34,7 @@ export async function POST(
     case "failed":
       return seeOther(`${page}?failed`);
     case "exhausted":
+    case "expired":
       return seeOther(page);
     case "not-found":
       return seeOther("/meine-zertifikate");

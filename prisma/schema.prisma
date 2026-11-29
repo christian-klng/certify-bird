@@ -167,10 +167,11 @@ model Issuance {
   description String
   design      Json
 
-  /// Das Quiz, das für diese Ausstellung verlangt wird; nur zur Orientierung.
+  /// Das Quiz, das für diese Kohorte verlangt wird; nur zur Orientierung.
   quizId  String?
   quizRef Quiz?   @relation(fields: [quizId], references: [id], onDelete: SetNull)
-  /// Kopie des Quiz zum Zeitpunkt der Ausstellung (siehe src/lib/quizzes/quiz.ts).
+  /// Kopie des Quiz vom Zeitpunkt, an dem es der Kohorte zugeordnet wurde (siehe
+  /// src/lib/quizzes/quiz.ts). Lässt sich später setzen, wechseln oder entfernen.
   /// Ist sie gesetzt, gibt es ein Zertifikat erst nach bestandenem Quiz.
   quiz    Json?
 
@@ -284,7 +285,10 @@ model QuizCandidate {
   email String
 
   /// Wann die Person per E-Mail zum Quiz eingeladen wurde.
-  notifiedAt  DateTime?
+  notifiedAt   DateTime?
+  /// Bis wann die Person das Quiz bestehen kann. Beginnt mit der Einladung
+  /// (siehe QUIZ_DAYS in src/lib/quizzes/quiz.ts); ohne Einladung gibt es keine Frist.
+  quizDeadline DateTime?
   /// Zahl der abgegebenen Versuche und das Ergebnis des letzten.
   attempts    Int       @default(0)
   lastCorrect Int?
