@@ -120,8 +120,9 @@ Credential, das der Bildungsanbieter digital signiert (JWT, RS256).
   geheime Teil liegt in der Datenbank der Instanz; wer die Datenbank sichert,
   sichert auch ihn.
 - Die E-Mail-Adresse der Person steht nur als gesalzener Hash im Badge.
-- Teilnehmende laden ihr Badge unter „Meine Zertifikate" herunter, Dritte von
-  der öffentlichen Zertifikatsseite, sofern eingewilligt wurde.
+- Teilnehmende laden ihr Badge unter „Meine Zertifikate" herunter und geben es
+  selbst weiter. Die öffentliche Zertifikatsseite bietet weder das Badge noch
+  das PDF zum Download an, sondern nur ein verkleinertes Bild des Zertifikats.
 
 Die Umsetzung folgt der Spezifikation, ist aber nicht von 1EdTech zertifiziert.
 Noch nicht umgesetzt: Widerruf einzelner Badges (Statusliste) und das

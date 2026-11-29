@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { TextLink, WidePage } from "@/components/ui";
+import { WidePage } from "@/components/ui";
 import { findPublishedCertificate } from "@/lib/certificates/public";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import { getCurrentTenant } from "@/lib/current-tenant";
@@ -54,6 +54,14 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
       <p className="mt-6 text-sm text-muted">Ausgestellt am</p>
       <p className="mt-1">{formatIssueDate(issuance.issuedOn)}</p>
 
+      {/* Bewusst nur ein kleines Bild und kein PDF: Die Seite ist öffentlich. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/z/${certificate.id}/preview`}
+        alt={`Verkleinerte Ansicht des Zertifikats ${issuance.courseTitle}`}
+        className="mt-6 block h-auto w-full max-w-sm rounded-md border border-border bg-white shadow-sm"
+      />
+
       {issuance.description && (
         <>
           <h2 className="mt-8 text-sm text-muted">Was das Zertifikat bescheinigt</h2>
@@ -61,17 +69,6 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
         </>
       )}
 
-      <p className="mt-8">
-        <TextLink href={`/z/${certificate.id}/pdf`} target="_blank">
-          Zertifikat als PDF
-        </TextLink>
-      </p>
-      <h2 className="mt-8 text-sm text-muted">Open Badge</h2>
-      <p className="mt-1 text-sm">
-        Dieses Zertifikat gibt es auch als digital signiertes Open Badge (Version 3.0). Die
-        Signatur von {issuance.issuerName} lässt sich unabhängig von dieser Seite prüfen.{" "}
-        <TextLink href={`/z/${certificate.id}/badge`}>Open Badge herunterladen</TextLink>
-      </p>
       <p className="mt-10 border-t border-border pt-5 text-sm text-muted">
         Diese Seite wird von {issuance.issuerName} bereitgestellt und bestätigt, dass das
         Zertifikat echt ist.

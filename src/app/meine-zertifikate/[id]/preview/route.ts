@@ -2,7 +2,7 @@ import { getCurrentParticipant } from "@/lib/auth/request";
 import { certificateValues, issuanceDesign } from "@/lib/certificates/issuances";
 import { renderPdf } from "@/lib/certificates/pdf";
 import { findOwnCertificate } from "@/lib/certificates/portal";
-import { jpegResponse, renderPreviewJpeg } from "@/lib/certificates/preview";
+import { jpegResponse, OWN_PREVIEW, renderPreviewJpeg } from "@/lib/certificates/preview";
 
 /** Die erste Seite des eigenen Zertifikats als Vorschaubild. */
 export async function GET(
@@ -20,5 +20,5 @@ export async function GET(
     issuanceDesign(certificate.issuance),
     certificateValues(certificate.issuance, certificate.recipientName),
   );
-  return jpegResponse(await renderPreviewJpeg(pdf));
+  return jpegResponse(await renderPreviewJpeg(pdf, OWN_PREVIEW));
 }
