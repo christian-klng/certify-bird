@@ -9,7 +9,6 @@ import { formatIssueDate } from "@/lib/certificates/recipients";
 import { getCurrentTenant } from "@/lib/current-tenant";
 import { displayWebsite } from "@/lib/organization-profile";
 import { findProfile } from "@/lib/organization-profile-store";
-import { CopyLinkButton } from "./copy-link";
 
 async function load(params: PageProps<"/z/[id]">["params"]) {
   const tenant = await getCurrentTenant();
@@ -166,8 +165,6 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
                 )}
               </section>
             )}
-
-            <CopyLinkButton />
           </div>
         </aside>
 
