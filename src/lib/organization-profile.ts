@@ -5,6 +5,8 @@ import sharp from "sharp";
  * öffentlichen Zertifikatsseite und im Profil des Ausstellers im Open Badge.
  */
 
+export const MIN_NAME_LENGTH = 2;
+export const MAX_NAME_LENGTH = 120;
 export const MAX_ABOUT_LENGTH = 600;
 export const MAX_WEBSITE_LENGTH = 200;
 /** Größte Datei, die zum Hochladen angenommen wird. */
@@ -36,6 +38,16 @@ export function normalizeWebsite(value: unknown): string | null | undefined {
 /** Die Website ohne Protokoll und Schrägstrich am Ende, für die Anzeige. */
 export function displayWebsite(website: string): string {
   return website.replace(/^https?:\/\//, "").replace(/\/$/, "");
+}
+
+/**
+ * Prüft den Namen des Anbieters, mit denselben Grenzen wie bei der
+ * Registrierung. Mehrfache Leerzeichen werden eins; null, wenn er nicht passt.
+ */
+export function normalizeOrganizationName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim().replace(/\s+/g, " ");
+  return name.length >= MIN_NAME_LENGTH && name.length <= MAX_NAME_LENGTH ? name : null;
 }
 
 /** Kürzt das Kurzprofil; null, wenn es zu lang ist. */

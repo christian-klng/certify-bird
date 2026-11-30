@@ -1,6 +1,12 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { displayWebsite, normalizeAbout, normalizeWebsite, processLogo } from "./organization-profile";
+import {
+  displayWebsite,
+  normalizeAbout,
+  normalizeOrganizationName,
+  normalizeWebsite,
+  processLogo,
+} from "./organization-profile";
 
 describe("normalizeWebsite", () => {
   it("ergänzt https:// und lässt leere Angaben leer", () => {
@@ -21,6 +27,16 @@ describe("normalizeWebsite", () => {
   it("zeigt die Adresse ohne Protokoll", () => {
     expect(displayWebsite("https://ai-up.club/")).toBe("ai-up.club");
     expect(displayWebsite("https://www.akademie.de/kurse")).toBe("www.akademie.de/kurse");
+  });
+});
+
+describe("normalizeOrganizationName", () => {
+  it("kürzt Leerraum und verlangt 2 bis 120 Zeichen", () => {
+    expect(normalizeOrganizationName("  AI   UP Club ")).toBe("AI UP Club");
+    expect(normalizeOrganizationName("A")).toBeNull();
+    expect(normalizeOrganizationName("   ")).toBeNull();
+    expect(normalizeOrganizationName("x".repeat(121))).toBeNull();
+    expect(normalizeOrganizationName(null)).toBeNull();
   });
 });
 

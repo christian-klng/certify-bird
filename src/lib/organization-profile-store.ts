@@ -32,11 +32,17 @@ export async function findLogo(organizationId: string): Promise<Uint8Array<Array
 /** Speichert das Profil. Beim Logo heißt undefined: unverändert lassen, null: entfernen. */
 export async function saveProfile(
   organizationId: string,
-  profile: { website: string | null; about: string; logo: Uint8Array<ArrayBuffer> | null | undefined },
+  profile: {
+    name: string;
+    website: string | null;
+    about: string;
+    logo: Uint8Array<ArrayBuffer> | null | undefined;
+  },
 ): Promise<void> {
   await db().organization.update({
     where: { id: organizationId },
     data: {
+      name: profile.name,
       website: profile.website,
       about: profile.about,
       ...(profile.logo !== undefined ? { logo: profile.logo } : {}),

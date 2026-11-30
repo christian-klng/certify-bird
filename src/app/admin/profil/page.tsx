@@ -2,7 +2,12 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Heading, Notice, Page, TextLink } from "@/components/ui";
 import { getCurrentMember } from "@/lib/auth/request";
-import { MAX_ABOUT_LENGTH, MAX_WEBSITE_LENGTH } from "@/lib/organization-profile";
+import {
+  MAX_ABOUT_LENGTH,
+  MAX_NAME_LENGTH,
+  MAX_WEBSITE_LENGTH,
+  MIN_NAME_LENGTH,
+} from "@/lib/organization-profile";
 import { findProfile } from "@/lib/organization-profile-store";
 
 export const metadata = { title: "Profil des Anbieters – Certify Bird", robots: "noindex" };
@@ -35,9 +40,14 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
       </p>
       <Heading
         title="Profil des Anbieters"
-        text={`So stellt sich ${member.organization.name} auf den öffentlichen Zertifikatsseiten und im Open Badge vor. Alle Angaben sind freiwillig.`}
+        text={`So stellt sich ${member.organization.name} auf den öffentlichen Zertifikatsseiten und im Open Badge vor. Außer dem Namen sind alle Angaben freiwillig.`}
       />
       {"saved" in query && <Notice>Das Profil ist gespeichert.</Notice>}
+      {query.error === "name" && (
+        <Notice tone="error">
+          Bitte gib einen Namen mit {MIN_NAME_LENGTH} bis {MAX_NAME_LENGTH} Zeichen ein.
+        </Notice>
+      )}
       {query.error === "website" && (
         <Notice tone="error">Bitte gib eine gültige Website-Adresse an, zum Beispiel akademie.de.</Notice>
       )}
@@ -51,6 +61,21 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
       )}
 
       <form method="post" action="/admin/profil/save" encType="multipart/form-data">
+        <label className="mt-5 block">
+          <span className="text-sm font-medium">Name</span>
+          <input
+            name="name"
+            className={input}
+            defaultValue={member.organization.name}
+            required
+            minLength={MIN_NAME_LENGTH}
+            maxLength={MAX_NAME_LENGTH}
+          />
+          <span className="mt-1.5 block text-sm text-muted">
+            Gilt für neue Kohorten. Bestehende Kohorten und ihre Zertifikate behalten den Namen,
+            mit dem sie angelegt wurden.
+          </span>
+        </label>
         <label className="mt-5 block">
           <span className="text-sm font-medium">Website</span>
           <input
