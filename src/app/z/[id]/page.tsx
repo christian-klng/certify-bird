@@ -92,7 +92,7 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
         </div>
         <p className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-800">
           <CheckIcon />
-          Echtes Zertifikat
+          Digitales Zertifikat
         </p>
       </header>
 
