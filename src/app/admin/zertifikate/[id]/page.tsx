@@ -4,7 +4,7 @@ import { Heading, Notice, TextLink, WidePage } from "@/components/ui";
 import { getCurrentMember } from "@/lib/auth/request";
 import { formatPeriod } from "@/lib/certificates/course-details";
 import { findIssuance } from "@/lib/certificates/issuances";
-import { formatIssueDate } from "@/lib/certificates/recipients";
+import { formatIssueDate, MAX_RECIPIENT_NAME_LENGTH } from "@/lib/certificates/recipients";
 import {
   attemptsLeft,
   formatQuizDeadline,
@@ -15,6 +15,7 @@ import {
 import { issuanceQuiz, listQuizzes, quizContent } from "@/lib/quizzes/store";
 import { ConfirmButton } from "../confirm-button";
 import { IssueForm } from "../issue-form";
+import { PersonRow } from "../person-row";
 import { QuizChoice } from "../quiz-choice";
 
 export const metadata = { title: "Kohorte – Certify Bird", robots: "noindex" };
@@ -130,6 +131,22 @@ async function Issuance(props: {
         <Notice>Die Kohorte verlangt kein Quiz mehr. Zertifikate stellst du selbst aus.</Notice>
       )}
       {"periodSet" in query && <Notice>Der Zeitraum ist gespeichert.</Notice>}
+      {"renamed" in query && <Notice>Der Name ist geändert.</Notice>}
+      {query.error === "name" && (
+        <Notice tone="error">Bitte gib einen Namen mit höchstens {MAX_RECIPIENT_NAME_LENGTH} Zeichen ein.</Notice>
+      )}
+      {"refreshed" in query && (
+        <Notice>
+          Die Kohorte zeigt jetzt den aktuellen Namen des Anbieters und den aktuellen Stand der
+          Vorlage. Adressen und Freigaben der Zertifikate sind unverändert.
+        </Notice>
+      )}
+      {"refreshedName" in query && (
+        <Notice>
+          Die Kohorte zeigt jetzt den aktuellen Namen des Anbieters. Die Vorlage gibt es nicht
+          mehr; Gestaltung und Angaben sind deshalb geblieben.
+        </Notice>
+      )}
       {query.error === "period" && (
         <Notice tone="error">
           Bitte gib den Zeitraum als gültiges Datum an; das Ende darf nicht vor dem Anfang liegen.
@@ -236,9 +253,23 @@ async function Issuance(props: {
           )}
           .{" "}
           {count === 0
-            ? "Mit dem ersten Zertifikat stehen alle diese Angaben fest."
+            ? "Mit dem ersten Zertifikat stehen diese Angaben und der Name des Anbieters fest."
             : "Sie stehen fest, seit das erste Zertifikat ausgestellt ist."}
         </p>
+        {count > 0 && (
+          <form method="post" action={`${base}/aktualisieren`} className="mt-3">
+            <ConfirmButton
+              tone="neutral"
+              question={`Für alle ${count} Zertifikate dieser Kohorte den aktuellen Namen des Anbieters und den aktuellen Stand der Vorlage übernehmen? Adressen und Freigaben bleiben.`}
+            >
+              Aktuelle Angaben übernehmen
+            </ConfirmButton>
+            <span className="mt-1.5 block text-muted">
+              Für Korrekturen: Name des Anbieters, Gestaltung, Beschreibung und Kursangaben werden
+              neu übernommen. Adressen und Freigaben der Zertifikate bleiben.
+            </span>
+          </form>
+        )}
       </section>
 
       {pending > 0 && (
@@ -277,7 +308,19 @@ async function Issuance(props: {
             <>
               <ul className="mt-3 divide-y divide-border border-y border-border">
                 {candidates.map((candidate) => (
-                  <li key={candidate.id} className="flex items-baseline gap-4 py-3">
+                  <PersonRow
+                    key={candidate.id}
+                    name={candidate.name}
+                    maxLength={MAX_RECIPIENT_NAME_LENGTH}
+                    renameAction={`${base}/kandidaten/${candidate.id}/name`}
+                    actions={
+                      <form method="post" action={`${base}/kandidaten/${candidate.id}/delete`}>
+                        <ConfirmButton question={`${candidate.name} aus dieser Kohorte austragen?`}>
+                          Austragen
+                        </ConfirmButton>
+                      </form>
+                    }
+                  >
                     <label className="flex min-w-0 flex-1 items-baseline gap-3">
                       {/* Gehört zum Formular unten; so bleibt „Austragen" ein eigenes Formular. */}
                       <input
@@ -293,12 +336,7 @@ async function Issuance(props: {
                         <span className="block truncate text-sm text-muted">{candidate.email}</span>
                       </span>
                     </label>
-                    <form method="post" action={`${base}/kandidaten/${candidate.id}/delete`}>
-                      <ConfirmButton question={`${candidate.name} aus dieser Kohorte austragen?`}>
-                        Austragen
-                      </ConfirmButton>
-                    </form>
-                  </li>
+                  </PersonRow>
                 ))}
               </ul>
               <form
@@ -357,7 +395,44 @@ async function Issuance(props: {
                 const deadline = candidate.quizDeadline;
                 const expired = quizDeadlinePassed(deadline, now);
                 return (
-                  <li key={candidate.id} className="flex items-baseline gap-4 py-3">
+                  <PersonRow
+                    key={candidate.id}
+                    name={candidate.name}
+                    maxLength={MAX_RECIPIENT_NAME_LENGTH}
+                    renameAction={`${candidateBase}/name`}
+                    actions={
+                      <>
+                        {deadline && (
+                          <form method="post" action={`${candidateBase}/extend`}>
+                            <button
+                              type="submit"
+                              title={`${QUIZ_DAYS} Tage mehr, ab ${expired ? "jetzt" : "der bisherigen Frist"}`}
+                              className="text-sm text-primary-strong underline underline-offset-2 hover:no-underline"
+                            >
+                              Frist verlängern
+                            </button>
+                          </form>
+                        )}
+                        {candidate.attempts > 0 && quiz.maxAttempts !== null && (
+                          <form method="post" action={`${candidateBase}/reset`}>
+                            <button
+                              type="submit"
+                              className="text-sm text-primary-strong underline underline-offset-2 hover:no-underline"
+                            >
+                              Versuche zurücksetzen
+                            </button>
+                          </form>
+                        )}
+                        <form method="post" action={`${candidateBase}/delete`}>
+                          <ConfirmButton
+                            question={`${candidate.name} aus dieser Kohorte austragen?`}
+                          >
+                            Austragen
+                          </ConfirmButton>
+                        </form>
+                      </>
+                    }
+                  >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{candidate.name}</span>
                       <span className="block truncate text-sm text-muted">
@@ -377,33 +452,7 @@ async function Issuance(props: {
                           ))}
                       </span>
                     </span>
-                    {deadline && (
-                      <form method="post" action={`${candidateBase}/extend`}>
-                        <button
-                          type="submit"
-                          title={`${QUIZ_DAYS} Tage mehr, ab ${expired ? "jetzt" : "der bisherigen Frist"}`}
-                          className="text-sm text-primary-strong underline underline-offset-2 hover:no-underline"
-                        >
-                          Frist verlängern
-                        </button>
-                      </form>
-                    )}
-                    {candidate.attempts > 0 && quiz.maxAttempts !== null && (
-                      <form method="post" action={`${candidateBase}/reset`}>
-                        <button
-                          type="submit"
-                          className="text-sm text-primary-strong underline underline-offset-2 hover:no-underline"
-                        >
-                          Versuche zurücksetzen
-                        </button>
-                      </form>
-                    )}
-                    <form method="post" action={`${candidateBase}/delete`}>
-                      <ConfirmButton question={`${candidate.name} aus dieser Kohorte austragen?`}>
-                        Austragen
-                      </ConfirmButton>
-                    </form>
-                  </li>
+                  </PersonRow>
                 );
               })}
             </ul>
@@ -428,7 +477,26 @@ async function Issuance(props: {
       ) : (
         <ul className="mt-4 divide-y divide-border border-y border-border">
           {issuance.certificates.map((certificate) => (
-            <li key={certificate.id} className="flex items-baseline gap-4 py-3">
+            <PersonRow
+              key={certificate.id}
+              name={certificate.recipientName}
+              maxLength={MAX_RECIPIENT_NAME_LENGTH}
+              renameAction={`${base}/${certificate.id}/name`}
+              actions={
+                <>
+                  <TextLink href={`${base}/${certificate.id}/pdf`} target="_blank">
+                    PDF
+                  </TextLink>
+                  <form method="post" action={`${base}/${certificate.id}/delete`}>
+                    <ConfirmButton
+                      question={`Zertifikat für ${certificate.recipientName} endgültig löschen?`}
+                    >
+                      Löschen
+                    </ConfirmButton>
+                  </form>
+                </>
+              }
+            >
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{certificate.recipientName}</span>
                 <span className="block truncate text-sm text-muted">
@@ -443,17 +511,7 @@ async function Issuance(props: {
                     ` · Quiz bestanden mit ${certificate.quizCorrect} von ${certificate.quizTotal}`}
                 </span>
               </span>
-              <TextLink href={`${base}/${certificate.id}/pdf`} target="_blank">
-                PDF
-              </TextLink>
-              <form method="post" action={`${base}/${certificate.id}/delete`}>
-                <ConfirmButton
-                  question={`Zertifikat für ${certificate.recipientName} endgültig löschen?`}
-                >
-                  Löschen
-                </ConfirmButton>
-              </form>
-            </li>
+            </PersonRow>
           ))}
         </ul>
       )}

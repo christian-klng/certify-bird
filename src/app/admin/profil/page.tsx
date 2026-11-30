@@ -79,8 +79,8 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
             maxLength={MAX_NAME_LENGTH}
           />
           <span className="mt-1.5 block text-sm text-muted">
-            Gilt für neue Kohorten. Bestehende Kohorten und ihre Zertifikate behalten den Namen,
-            mit dem sie angelegt wurden.
+            Kohorten übernehmen ihn mit dem ersten Zertifikat. Kohorten mit ausgestellten
+            Zertifikaten behalten ihren Namen, bis du dort „Aktuelle Angaben übernehmen“ wählst.
           </span>
         </label>
         <label className="mt-5 block">

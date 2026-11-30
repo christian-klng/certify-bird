@@ -195,8 +195,8 @@ export async function setIssuanceQuiz(
 type Transaction = Parameters<Parameters<ReturnType<typeof db>["$transaction"]>[0]>[0];
 
 /**
- * Hält fest, wie die Vorlage aussieht, sobald das erste Zertifikat einer
- * Kohorte entsteht. Bis dahin wirken Änderungen an der Vorlage noch; danach
+ * Hält fest, wie die Vorlage aussieht und wie der Anbieter heißt, sobald das
+ * erste Zertifikat einer Kohorte entsteht. Bis dahin wirken Änderungen an der Vorlage noch; danach
  * bleiben alle Zertifikate der Kohorte gleich, auch wenn die Vorlage geändert
  * oder gelöscht wird. Gibt es die Vorlage nicht mehr, bleibt die Kopie vom
  * Anlegen der Kohorte.
@@ -209,9 +209,24 @@ export async function freezeTemplate(
 ): Promise<void> {
   const existing = await tx.certificate.count({ where: { issuanceId } });
   if (existing > 0) return;
+  await applyTemplate(tx, organizationId, issuanceId, issuedOn);
+}
+
+/**
+ * Kopiert den aktuellen Namen des Anbieters und, falls es die Vorlage noch
+ * gibt, ihre Angaben in die Kohorte. Liefert null, wenn es die Kohorte nicht
+ * gibt, sonst ob eine Vorlage übernommen wurde.
+ */
+async function applyTemplate(
+  tx: Transaction,
+  organizationId: string,
+  issuanceId: string,
+  issuedOn?: Date,
+): Promise<{ withTemplate: boolean } | null> {
   const issuance = await tx.issuance.findFirst({
     where: { id: issuanceId, organizationId },
     select: {
+      organization: { select: { name: true } },
       template: {
         select: {
           description: true,
@@ -226,10 +241,11 @@ export async function freezeTemplate(
       },
     },
   });
-  if (!issuance) return;
+  if (!issuance) return null;
   await tx.issuance.update({
     where: { id: issuanceId },
     data: {
+      issuerName: issuance.organization.name,
       ...(issuance.template
         ? {
             description: issuance.template.description,
@@ -240,6 +256,7 @@ export async function freezeTemplate(
       ...(issuedOn ? { issuedOn } : {}),
     },
   });
+  return { withTemplate: issuance.template !== null };
 }
 
 export type IssueResult =
@@ -307,6 +324,57 @@ export async function setIssuancePeriod(
     await tx.issuance.update({ where: { id: issuanceId }, data: period });
     return { ok: true };
   });
+}
+
+export type RefreshResult =
+  | { ok: true; withTemplate: boolean }
+  | { ok: false; reason: "not-found" };
+
+/**
+ * Übernimmt für eine Kohorte noch einmal den aktuellen Namen des Anbieters und
+ * die aktuelle Vorlage (Gestaltung, Beschreibung, Angaben zur Weiterbildung),
+ * auch wenn schon Zertifikate ausgestellt sind. Gedacht für Korrekturen. Die
+ * Zertifikate behalten ID, Empfänger und Freigabe; da sie bei jedem Abruf aus
+ * diesen Daten entstehen, zeigen sie danach den neuen Stand. Gibt es die
+ * Vorlage nicht mehr, ändert sich nur der Name des Anbieters.
+ */
+export async function refreshIssuance(
+  organizationId: string,
+  issuanceId: string,
+): Promise<RefreshResult> {
+  return db().$transaction(async (tx) => {
+    // Wie freezeTemplate, nur auch dann, wenn es schon Zertifikate gibt.
+    const applied = await applyTemplate(tx, organizationId, issuanceId);
+    return applied ? { ok: true, ...applied } : { ok: false, reason: "not-found" };
+  });
+}
+
+/** Einen Namen korrigieren. Liefert false, wenn es das Zertifikat nicht gibt. */
+export async function renameCertificate(
+  organizationId: string,
+  issuanceId: string,
+  id: string,
+  name: string,
+): Promise<boolean> {
+  const result = await db().certificate.updateMany({
+    where: { id, issuanceId, organizationId },
+    data: { recipientName: name },
+  });
+  return result.count === 1;
+}
+
+/** Den Namen einer eingetragenen Person ohne Zertifikat korrigieren. */
+export async function renameCandidate(
+  organizationId: string,
+  issuanceId: string,
+  id: string,
+  name: string,
+): Promise<boolean> {
+  const result = await db().quizCandidate.updateMany({
+    where: { id, issuanceId, organizationId },
+    data: { name },
+  });
+  return result.count === 1;
 }
 
 export async function deleteIssuance(organizationId: string, id: string): Promise<void> {

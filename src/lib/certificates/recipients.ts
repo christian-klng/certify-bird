@@ -52,6 +52,16 @@ export function parseRecipients(text: string): {
   return { recipients, errors };
 }
 
+/**
+ * Prüft einen einzeln geänderten Namen nach denselben Regeln wie in der
+ * Teilnehmerliste; null, wenn er leer oder zu lang ist.
+ */
+export function normalizeRecipientName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.replace(/[<>"\t]/g, " ").replace(/\s+/g, " ").trim();
+  return name && name.length <= MAX_RECIPIENT_NAME_LENGTH ? name : null;
+}
+
 /** Prüft ein Datum aus einem Datumsfeld (JJJJ-MM-TT); null, wenn es keines ist. */
 export function parseIssueDate(value: unknown): Date | null {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;

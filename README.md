@@ -117,9 +117,14 @@ freiwillig:
   und Kurzprofil. Das Logo wird beim Hochladen verkleinert und als PNG neu
   kodiert und ist unter `/anbieter/logo` öffentlich.
 
-Mit dem ersten Zertifikat übernimmt die Kohorte die Angaben der Vorlage; danach
-ändern sich ausgestellte Zertifikate nicht mehr, auch der Zeitraum nicht. Das
-Profil des Anbieters gilt dagegen immer in seiner aktuellen Fassung.
+Mit dem ersten Zertifikat übernimmt die Kohorte die Angaben der Vorlage und den
+Namen des Anbieters; danach ändern sich ausgestellte Zertifikate nicht mehr, auch
+der Zeitraum nicht. Für Korrekturen gibt es zwei Ausnahmen: „Aktuelle Angaben
+übernehmen“ holt Anbieternamen und Vorlage für eine ganze Kohorte neu, und der
+Name einer Person lässt sich einzeln ändern. ID und Freigabe der Zertifikate
+bleiben dabei; da PDF, Seite und Open Badge bei jedem Abruf neu entstehen,
+zeigen sie sofort den neuen Stand. Website, Kurzprofil und Logo des Anbieters
+gelten immer in ihrer aktuellen Fassung.
 
 ## Open Badges
 

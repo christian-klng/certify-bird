@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatIssueDate, parseIssueDate, parseRecipients } from "./recipients";
+import {
+  formatIssueDate,
+  normalizeRecipientName,
+  parseIssueDate,
+  parseRecipients,
+} from "./recipients";
 
 describe("parseRecipients", () => {
   it("liest die üblichen Schreibweisen", () => {
@@ -58,5 +63,18 @@ describe("Ausstellungsdatum", () => {
     expect(parseIssueDate("2026-02-31")).toBeNull();
     expect(parseIssueDate("12.03.2026")).toBeNull();
     expect(parseIssueDate(undefined)).toBeNull();
+  });
+});
+
+describe("normalizeRecipientName", () => {
+  it("bereinigt einen einzeln geänderten Namen wie in der Liste", () => {
+    expect(normalizeRecipientName("  Erika   Musterfrau ")).toBe("Erika Musterfrau");
+    expect(normalizeRecipientName('Zoë "Z" <Ångström>')).toBe("Zoë Z Ångström");
+  });
+
+  it("lehnt leere oder zu lange Namen ab", () => {
+    expect(normalizeRecipientName("   ")).toBeNull();
+    expect(normalizeRecipientName("x".repeat(201))).toBeNull();
+    expect(normalizeRecipientName(null)).toBeNull();
   });
 });
