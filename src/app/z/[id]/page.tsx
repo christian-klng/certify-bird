@@ -134,15 +134,14 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
                 </span>
                 Echtheit
               </h2>
-              <p className="mt-1.5 text-muted">
-                Diese Seite stellt {issuance.issuerName} selbst bereit
-                {host && (
-                  <>
-                    {" "}
-                    unter <span className="text-foreground">{host}</span>
-                  </>
-                )}
-                . Sie bestätigt, dass das Zertifikat so ausgestellt wurde.
+              {host && (
+                <>
+                  <p className="mt-1.5 text-xs text-muted">Domain des Anbieters</p>
+                  <p className="mt-0.5 break-all">{host}</p>
+                </>
+              )}
+              <p className="mt-3 text-muted">
+                Diese Seite bestätigt, dass das Zertifikat so ausgestellt wurde.
               </p>
               <p className="mt-3 text-xs text-muted">Zertifikats-ID</p>
               <p className="mt-0.5 break-all font-mono text-xs">{certificate.id}</p>
