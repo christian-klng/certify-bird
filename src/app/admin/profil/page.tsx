@@ -91,7 +91,7 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
             type="file"
             name="logo"
             accept="image/png,image/jpeg,image/webp"
-            className="mt-2 block w-full text-sm"
+            className="mt-2 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-border file:bg-background file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-primary/10"
           />
           <span className="mt-1.5 block text-sm text-muted">
             PNG, JPEG oder WebP bis 2 MB, am besten quadratisch oder quer mit transparentem
