@@ -8,7 +8,10 @@ export function listOwnCertificates(organizationId: string, email: string) {
   return db().certificate.findMany({
     where: { organizationId, recipientEmail: email },
     orderBy: { issuance: { issuedOn: "desc" } },
-    include: { issuance: { select: { courseTitle: true, issuedOn: true, issuerName: true } } },
+    include: {
+      issuance: { select: { courseTitle: true, issuedOn: true, issuerName: true } },
+      organization: { select: { linkedinOrganizationId: true } },
+    },
   });
 }
 

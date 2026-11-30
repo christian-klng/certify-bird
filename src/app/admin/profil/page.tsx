@@ -4,6 +4,7 @@ import { Heading, Notice, Page, TextLink } from "@/components/ui";
 import { getCurrentMember } from "@/lib/auth/request";
 import {
   MAX_ABOUT_LENGTH,
+  MAX_LINKEDIN_LENGTH,
   MAX_NAME_LENGTH,
   MAX_WEBSITE_LENGTH,
   MIN_NAME_LENGTH,
@@ -54,6 +55,12 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
       {query.error === "about" && (
         <Notice tone="error">Das Kurzprofil ist zu lang (höchstens {MAX_ABOUT_LENGTH} Zeichen).</Notice>
       )}
+      {query.error === "linkedin" && (
+        <Notice tone="error">
+          Darin steckt keine Nummer einer LinkedIn-Unternehmensseite. Bitte gib die Nummer an
+          oder die Adresse, die beim Öffnen der Seite als Admin in der Adressleiste steht.
+        </Notice>
+      )}
       {query.error === "logo" && (
         <Notice tone="error">
           Das Logo ließ sich nicht lesen. Bitte nimm eine PNG-, JPEG- oder WebP-Datei bis 2 MB.
@@ -95,6 +102,24 @@ async function Profile(props: { searchParams: PageProps<"/admin/profil">["search
             maxLength={MAX_ABOUT_LENGTH}
             placeholder="Wer ihr seid und wofür eure Weiterbildungen stehen, in zwei, drei Sätzen."
           />
+        </label>
+        <label className="mt-5 block">
+          <span className="text-sm font-medium">LinkedIn-Unternehmensseite</span>
+          <input
+            name="linkedinOrganizationId"
+            className={input}
+            defaultValue={profile.linkedinOrganizationId ?? ""}
+            maxLength={MAX_LINKEDIN_LENGTH}
+            placeholder="12345678"
+          />
+          <span className="mt-1.5 block text-sm text-muted">
+            Die Nummer eurer Seite. Teilnehmende können ihr Zertifikat mit einem Klick in ihr
+            LinkedIn-Profil übernehmen; mit der Nummer erscheint es dort mit eurem Logo und
+            verlinkt auf eure Seite, ohne sie nur mit eurem Namen. Die Nummer steht in der
+            Adressleiste, wenn ihr die Seite als Admin öffnet:
+            linkedin.com/company/<strong>12345678</strong>/admin. Ihr könnt auch diese ganze
+            Adresse einfügen.
+          </span>
         </label>
         <div className="mt-5">
           <span className="text-sm font-medium">Logo</span>

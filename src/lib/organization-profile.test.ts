@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   displayWebsite,
   normalizeAbout,
+  normalizeLinkedInOrganizationId,
   normalizeOrganizationName,
   normalizeWebsite,
   processLogo,
@@ -37,6 +38,32 @@ describe("normalizeOrganizationName", () => {
     expect(normalizeOrganizationName("   ")).toBeNull();
     expect(normalizeOrganizationName("x".repeat(121))).toBeNull();
     expect(normalizeOrganizationName(null)).toBeNull();
+  });
+});
+
+describe("normalizeLinkedInOrganizationId", () => {
+  it("nimmt die Nummer, die Adresse mit Nummer und die URN", () => {
+    expect(normalizeLinkedInOrganizationId(" 12345678 ")).toBe("12345678");
+    expect(
+      normalizeLinkedInOrganizationId("https://www.linkedin.com/company/12345678/admin/dashboard/"),
+    ).toBe("12345678");
+    expect(normalizeLinkedInOrganizationId("de.linkedin.com/company/12345678")).toBe("12345678");
+    expect(normalizeLinkedInOrganizationId("urn:li:organization:12345678")).toBe("12345678");
+  });
+
+  it("lässt leere Angaben leer", () => {
+    expect(normalizeLinkedInOrganizationId("")).toBeNull();
+    expect(normalizeLinkedInOrganizationId("   ")).toBeNull();
+    expect(normalizeLinkedInOrganizationId(null)).toBeNull();
+  });
+
+  it("lehnt sprechende Namen und fremde Adressen ab", () => {
+    expect(normalizeLinkedInOrganizationId("https://www.linkedin.com/company/akademie/")).toBeUndefined();
+    expect(normalizeLinkedInOrganizationId("akademie")).toBeUndefined();
+    expect(normalizeLinkedInOrganizationId("https://evil.example/company/12345678")).toBeUndefined();
+    expect(normalizeLinkedInOrganizationId("https://linkedin.com.evil.example/company/1")).toBeUndefined();
+    expect(normalizeLinkedInOrganizationId("https://www.linkedin.com/in/12345678")).toBeUndefined();
+    expect(normalizeLinkedInOrganizationId("1".repeat(16))).toBeUndefined();
   });
 });
 

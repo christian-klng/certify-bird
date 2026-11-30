@@ -26,6 +26,9 @@ model Organization {
   about   String  @default("")
   /// Logo als PNG, beim Hochladen verkleinert und neu kodiert.
   logo    Bytes?
+  /// Nummer der LinkedIn-Unternehmensseite (nur Ziffern). Damit verknüpft
+  /// LinkedIn ein Zertifikat im Profil der Person mit der Seite des Anbieters.
+  linkedinOrganizationId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

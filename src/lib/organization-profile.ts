@@ -9,6 +9,8 @@ export const MIN_NAME_LENGTH = 2;
 export const MAX_NAME_LENGTH = 120;
 export const MAX_ABOUT_LENGTH = 600;
 export const MAX_WEBSITE_LENGTH = 200;
+/** Platz für eine eingefügte Adresse der LinkedIn-Seite samt Pfad. */
+export const MAX_LINKEDIN_LENGTH = 300;
 /** Größte Datei, die zum Hochladen angenommen wird. */
 export const MAX_LOGO_UPLOAD_BYTES = 2 * 1024 * 1024;
 /** Kantenlänge, auf die das Logo höchstens verkleinert wird. */
@@ -33,6 +35,40 @@ export function normalizeWebsite(value: unknown): string | null | undefined {
   } catch {
     return undefined;
   }
+}
+
+const LINKEDIN_ID = /^\d{1,15}$/;
+
+/**
+ * Prüft die Nummer der LinkedIn-Unternehmensseite. Angenommen werden die
+ * Nummer selbst, die Adresse der Seite mit Nummer (so steht sie in der
+ * Adressleiste, wenn man die Seite als Admin öffnet) und die URN
+ * urn:li:organization:<Nummer>. Eine Adresse mit sprechendem Namen
+ * (linkedin.com/company/akademie) reicht nicht, weil sich die Nummer daraus
+ * ohne LinkedIn-Schnittstelle nicht ermitteln lässt. Liefert null für "keine
+ * Angabe" und undefined, wenn sich keine Nummer finden lässt.
+ */
+export function normalizeLinkedInOrganizationId(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (trimmed.length > MAX_LINKEDIN_LENGTH) return undefined;
+  if (LINKEDIN_ID.test(trimmed)) return trimmed;
+  const urn = /^urn:li:(?:organization|company):(\d{1,15})$/i.exec(trimmed);
+  if (urn) return urn[1];
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let url: URL;
+  try {
+    url = new URL(withProtocol);
+  } catch {
+    return undefined;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) return undefined;
+  const [section, id] = url.pathname.split("/").filter(Boolean);
+  return section === "company" && id && LINKEDIN_ID.test(id) ? id : undefined;
 }
 
 /** Die Website ohne Protokoll und Schrägstrich am Ende, für die Anzeige. */

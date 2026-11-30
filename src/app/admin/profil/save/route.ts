@@ -3,6 +3,7 @@ import { requireMember } from "@/lib/certificates/request";
 import {
   MAX_LOGO_UPLOAD_BYTES,
   normalizeAbout,
+  normalizeLinkedInOrganizationId,
   normalizeOrganizationName,
   normalizeWebsite,
   processLogo,
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
   if (website === undefined) return seeOther("/admin/profil?error=website");
   const about = normalizeAbout(form.get("about"));
   if (about === null) return seeOther("/admin/profil?error=about");
+  const linkedinOrganizationId = normalizeLinkedInOrganizationId(form.get("linkedinOrganizationId"));
+  if (linkedinOrganizationId === undefined) return seeOther("/admin/profil?error=linkedin");
 
   let logo: Uint8Array<ArrayBuffer> | null | undefined;
   const file = form.get("logo");
@@ -44,6 +47,6 @@ export async function POST(request: Request) {
     logo = null;
   }
 
-  await saveProfile(member.organization.id, { name, website, about, logo });
+  await saveProfile(member.organization.id, { name, website, about, linkedinOrganizationId, logo });
   return seeOther("/admin/profil?saved");
 }

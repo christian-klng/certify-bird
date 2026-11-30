@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Heading, Notice, TextLink, WidePage } from "@/components/ui";
 import { getCurrentParticipant, getRequestContext } from "@/lib/auth/request";
 import { consentText } from "@/lib/certificates/consent";
+import { linkedInAddToProfileUrl } from "@/lib/certificates/linkedin";
 import { listOwnCertificates } from "@/lib/certificates/portal";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import { listOwnCandidates } from "@/lib/quizzes/candidates";
@@ -110,6 +111,14 @@ async function MyCertificates(props: {
           {certificates.map((certificate) => {
             const base = `/meine-zertifikate/${certificate.id}`;
             const publicUrl = `${origin ?? ""}/z/${certificate.id}`;
+            const linkedInUrl = linkedInAddToProfileUrl({
+              name: certificate.issuance.courseTitle,
+              issuedOn: certificate.issuance.issuedOn,
+              organizationId: certificate.organization.linkedinOrganizationId,
+              organizationName: certificate.issuance.issuerName,
+              certUrl: publicUrl,
+              certId: certificate.id,
+            });
             return (
               <li key={certificate.id} className="rounded-md border border-border px-5 py-4">
                 <h2 className="text-lg font-semibold">{certificate.issuance.courseTitle}</h2>
@@ -146,18 +155,36 @@ async function MyCertificates(props: {
                   <div className="mt-4 border-t border-border pt-4 text-sm">
                     <p className="font-medium">Öffentlich sichtbar</p>
                     <p className="mt-1 text-muted">
-                      Diese Adresse kannst du teilen, zum Beispiel auf LinkedIn:
+                      Unter dieser Adresse können andere dein Zertifikat ansehen und prüfen:
                     </p>
                     <p className="mt-2 break-all">
                       <TextLink href={publicUrl} target="_blank">
                         {publicUrl}
                       </TextLink>
                     </p>
-                    <form method="post" action={`${base}/unpublish`} className="mt-3">
+                    <p className="mt-3">
+                      <a
+                        href={linkedInUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`${smallButton} inline-block font-medium`}
+                      >
+                        Zum LinkedIn-Profil hinzufügen
+                      </a>
+                    </p>
+                    <p className="mt-1 text-muted">
+                      LinkedIn öffnet sich mit Kurs, Anbieter, Datum und dieser Adresse. Du
+                      prüfst die Angaben dort und speicherst sie in deinem Profil.
+                    </p>
+                    <form method="post" action={`${base}/unpublish`} className="mt-4">
                       <button type="submit" className={smallButton}>
                         Einwilligung widerrufen und Seite abschalten
                       </button>
                     </form>
+                    <p className="mt-1 text-muted">
+                      Was du schon auf LinkedIn oder anderswo eingetragen hast, bleibt dort stehen;
+                      der Link darin führt dann ins Leere.
+                    </p>
                   </div>
                 ) : (
                   <form
@@ -168,7 +195,8 @@ async function MyCertificates(props: {
                     <p className="font-medium">Nicht öffentlich</p>
                     <p className="mt-1 text-muted">
                       Im Moment siehst nur du dieses Zertifikat. Mit einer öffentlichen Seite
-                      kannst du es teilen und andere können es prüfen.
+                      kannst du es teilen, mit einem Klick in dein LinkedIn-Profil übernehmen, und
+                      andere können es prüfen.
                     </p>
                     <label className="mt-3 flex items-start gap-3">
                       <input type="checkbox" name="consent" required className="mt-1 shrink-0" />
