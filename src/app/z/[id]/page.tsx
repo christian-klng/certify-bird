@@ -139,9 +139,6 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
                   <p className="mt-0.5 break-all">{host}</p>
                 </>
               )}
-              <p className="mt-3 text-muted">
-                Diese Seite bestätigt, dass das Zertifikat so ausgestellt wurde.
-              </p>
               <p className="mt-3 text-xs text-muted">Zertifikats-ID</p>
               <p className="mt-0.5 break-all font-mono text-xs">{certificate.id}</p>
             </section>
