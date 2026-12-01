@@ -33,6 +33,43 @@ export async function renderPreviewJpeg(
   return new Uint8Array(jpeg);
 }
 
+/**
+ * Bild für Link-Vorschauen beim Teilen (og:image), im Format, das LinkedIn
+ * und andere empfehlen. Das Zertifikat steht mit Rand mittig auf einer
+ * ruhigen Fläche, damit nichts abgeschnitten wird, egal ob quer oder hoch.
+ * Wie die öffentliche Vorschau zu grob, um als Ersatz für das PDF zu dienen.
+ */
+export const SHARE_IMAGE = { width: 1200, height: 627 } as const;
+const SHARE_PADDING = 48;
+const SHARE_BACKGROUND = "#eef3f8";
+const SHARE_PAGE_BORDER = "#d5dde6";
+
+export async function renderShareImageJpeg(pdf: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const [png] = await pdf2img(pdf, { scale: 1.5, range: { end: 1 } });
+  return composeShareImage(Buffer.from(png));
+}
+
+/** Setzt die gerasterte erste Seite auf die Fläche des Teilen-Bildes. */
+export async function composeShareImage(page: Buffer): Promise<Uint8Array<ArrayBuffer>> {
+  const fitted = await sharp(page)
+    .flatten({ background: "#ffffff" })
+    .resize({
+      width: SHARE_IMAGE.width - 2 * SHARE_PADDING - 2,
+      height: SHARE_IMAGE.height - 2 * SHARE_PADDING - 2,
+      fit: "inside",
+    })
+    .extend({ top: 1, bottom: 1, left: 1, right: 1, background: SHARE_PAGE_BORDER })
+    .png()
+    .toBuffer();
+  const jpeg = await sharp({
+    create: { ...SHARE_IMAGE, channels: 3, background: SHARE_BACKGROUND },
+  })
+    .composite([{ input: fitted, gravity: "center" }])
+    .jpeg({ quality: 80, mozjpeg: true })
+    .toBuffer();
+  return new Uint8Array(jpeg);
+}
+
 /** Antwort mit dem Vorschaubild; nur im Browser der Person kurz zwischengespeichert. */
 export function jpegResponse(jpeg: Uint8Array<ArrayBuffer>): Response {
   return new Response(jpeg, {

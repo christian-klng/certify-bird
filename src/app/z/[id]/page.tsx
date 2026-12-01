@@ -5,6 +5,7 @@ import { getRequestContext } from "@/lib/auth/request";
 import { formatPeriod, formatScope } from "@/lib/certificates/course-details";
 import { parseDescription, type DescriptionBlock } from "@/lib/certificates/description";
 import { findPublishedCertificate } from "@/lib/certificates/public";
+import { SHARE_IMAGE } from "@/lib/certificates/preview";
 import { formatIssueDate } from "@/lib/certificates/recipients";
 import { getCurrentTenant } from "@/lib/current-tenant";
 import { displayWebsite } from "@/lib/organization-profile";
@@ -21,10 +22,20 @@ export async function generateMetadata(props: PageProps<"/z/[id]">): Promise<Met
   if (!certificate) return { title: "Zertifikat", robots: "noindex" };
   const title = `${certificate.recipientName} – ${certificate.issuance.courseTitle}`;
   const description = `Zertifikat von ${certificate.issuance.issuerName}, ausgestellt am ${formatIssueDate(certificate.issuance.issuedOn)}.`;
+  // Vorschau-Dienste brauchen eine absolute Adresse für das Bild.
+  const { origin } = await getRequestContext();
+  const image = origin && {
+    url: `${origin}/z/${certificate.id}/og`,
+    ...SHARE_IMAGE,
+    alt: `Zertifikat ${certificate.issuance.courseTitle} für ${certificate.recipientName}`,
+  };
   return {
     title,
     description,
-    openGraph: { title, description, type: "article" },
+    openGraph: { title, description, type: "article", ...(image && { images: [image] }) },
+    twitter: image
+      ? { card: "summary_large_image", title, description, images: [image] }
+      : { card: "summary", title, description },
     // Teilen ja, Auffinden über Suchmaschinen nein: Die Einwilligung gilt für
     // Personen, die die Adresse kennen.
     robots: "noindex",

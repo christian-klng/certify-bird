@@ -79,7 +79,7 @@ async function route(
 
   // Öffentliche Zertifikatsseiten: Ohne Einwilligung gibt es sie nicht, und
   // zwar mit echtem 404, damit auch Suchmaschinen und Vorschauen nichts sehen.
-  const publicCertificate = /^\/z\/([^/]+)(?:\/preview)?$/.exec(pathname);
+  const publicCertificate = /^\/z\/([^/]+)(?:\/preview|\/og)?$/.exec(pathname);
   if (pathname === "/z" || pathname.startsWith("/z/")) {
     if (tenant.kind !== "tenant" || !publicCertificate) return notFound();
     if (!(await isPublishedCertificate(tenant.organization.id, publicCertificate[1]))) {
