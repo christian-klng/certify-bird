@@ -50,6 +50,7 @@ async function Issuance(props: {
   const now = new Date();
   const base = `/admin/zertifikate/${issuance.id}`;
   const count = issuance.certificates.length;
+  const published = issuance.certificates.filter((c) => c.publishedAt).length;
   const quiz = issuanceQuiz(issuance);
   // Die Kohorte hat ein Quiz, das so nicht mehr zur Auswahl steht (gelöscht oder ohne Fragen).
   const quizOrphaned = quiz !== null && !quizzes.some((q) => q.id === issuance.quizRef?.id);
@@ -468,6 +469,15 @@ async function Issuance(props: {
           </TextLink>
         </p>
       )}
+      {count > 0 && (
+        <p className="mt-2 text-sm text-muted">
+          {published === 0
+            ? "Noch hat niemand eine öffentliche Seite zum Zertifikat aktiviert."
+            : published === count
+              ? `Alle ${count} haben ihre öffentliche Seite aktiviert.`
+              : `${published} von ${count} ${published === 1 ? "hat" : "haben"} ihre öffentliche Seite aktiviert.`}
+        </p>
+      )}
       {count === 0 ? (
         <p className="mt-6 text-sm text-muted">
           {quiz
@@ -502,11 +512,19 @@ async function Issuance(props: {
                 <span className="block truncate text-sm text-muted">
                   {certificate.recipientEmail}
                   {" · "}
-                  {certificate.publishedAt
-                    ? "öffentlich"
-                    : certificate.notifiedAt
-                      ? "benachrichtigt"
-                      : "noch nicht benachrichtigt"}
+                  {certificate.notifiedAt ? "benachrichtigt" : "noch nicht benachrichtigt"}
+                  {certificate.publishedAt && (
+                    <>
+                      {" · "}
+                      <a
+                        href={`/z/${certificate.id}`}
+                        target="_blank"
+                        className="font-medium text-emerald-700 underline underline-offset-2 hover:no-underline"
+                      >
+                        öffentliche Seite aktiv
+                      </a>
+                    </>
+                  )}
                   {certificate.quizTotal !== null &&
                     ` · Quiz bestanden mit ${certificate.quizCorrect} von ${certificate.quizTotal}`}
                 </span>
