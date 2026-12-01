@@ -3,6 +3,7 @@ import { renderPdf } from "@/lib/certificates/pdf";
 import { PUBLIC_PREVIEW, renderPreviewJpeg } from "@/lib/certificates/preview";
 import { findPublishedCertificate } from "@/lib/certificates/public";
 import { getCurrentTenant } from "@/lib/current-tenant";
+import { NO_INDEX } from "@/lib/robots";
 
 // Die öffentliche Seite kann jeder aufrufen, der die Adresse kennt. Damit nicht
 // jeder Aufruf ein PDF erzeugt und rastert, bleiben fertige Bilder eine Weile im
@@ -55,7 +56,7 @@ export async function GET(_request: Request, context: RouteContext<"/z/[id]/prev
       // Nur der Browser darf kurz zwischenspeichern, kein CDN: Nach einem
       // Widerruf soll das Bild nicht noch von einem fremden Cache kommen.
       "Cache-Control": "private, max-age=300",
-      "X-Robots-Tag": "noindex",
+      "X-Robots-Tag": NO_INDEX,
     },
   });
 }

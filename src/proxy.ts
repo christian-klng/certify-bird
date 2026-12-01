@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublishedCertificate } from "@/lib/certificates/public";
 import { readConfig } from "@/lib/config";
-import { resolveTenant } from "@/lib/tenant";
+import { NO_INDEX } from "@/lib/robots";
+import { resolveTenant, type TenantResolution } from "@/lib/tenant";
 import { tenantLookup } from "@/lib/tenant-lookup";
 
 // Muss zu SESSION_COOKIE in src/lib/auth/request.ts passen. Hier nicht
@@ -27,10 +28,24 @@ function notFound(): NextResponse {
  * Das passiert hier und nicht in den Seiten, weil Seiten ihre Antwort
  * streamen und dann keinen echten Statuscode 404 oder 307 mehr senden können.
  * Die eigentliche Rechteprüfung bleibt in den Seiten und Aktionen.
+ *
+ * Außer auf der Plattform-Adresse bekommt jede Antwort X-Robots-Tag: Seiten
+ * der Anbieter, vor allem die öffentlichen Zertifikate, gehören in keinen
+ * Suchindex (siehe src/lib/robots.ts).
  */
 export async function proxy(request: NextRequest) {
   const host = request.headers.get("host");
   const tenant = await resolveTenant(host, readConfig(), tenantLookup);
+  const response = await route(request, host, tenant);
+  if (tenant.kind !== "platform") response.headers.set("X-Robots-Tag", NO_INDEX);
+  return response;
+}
+
+async function route(
+  request: NextRequest,
+  host: string | null,
+  tenant: TenantResolution,
+): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
 
   if (tenant.kind === "not-found") return notFound();
