@@ -33,11 +33,21 @@ export async function generateMetadata(props: PageProps<"/z/[id]">): Promise<Met
 
 export default function PublicCertificatePage(props: PageProps<"/z/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-      <Suspense fallback={null}>
-        <PublicCertificate params={props.params} />
-      </Suspense>
-    </main>
+    <>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+        <Suspense fallback={null}>
+          <PublicCertificate params={props.params} />
+        </Suspense>
+      </main>
+      <footer className="mx-auto w-full max-w-5xl px-6 pb-8">
+        <p className="border-t border-border pt-6 text-sm text-muted">
+          Bereitgestellt durch{" "}
+          <a href="https://certifybird.com" rel="noopener" className="hover:text-foreground">
+            Certify Bird
+          </a>
+        </p>
+      </footer>
+    </>
   );
 }
 
