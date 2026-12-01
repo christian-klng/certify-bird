@@ -59,7 +59,6 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
     { label: "Ausgestellt am", value: formatIssueDate(issuance.issuedOn) },
     period && { label: "Zeitraum", value: period },
     scope && { label: "Umfang", value: scope },
-    issuance.format && { label: "Format", value: issuance.format },
   ].filter((fact): fact is { label: string; value: string } => Boolean(fact));
   // Mit nur einer Angabe sähe die Kachelreihe leer aus; dann steht der Anbieter daneben.
   if (facts.length === 1) facts.push({ label: "Ausgestellt von", value: issuance.issuerName });
@@ -170,6 +169,13 @@ async function PublicCertificate(props: { params: PageProps<"/z/[id]">["params"]
             <section>
               <h2 className="text-lg font-semibold">Worum es geht</h2>
               <Description blocks={description} />
+            </section>
+          )}
+
+          {issuance.format && (
+            <section>
+              <h2 className="text-lg font-semibold">Format</h2>
+              <p className="mt-3 leading-relaxed">{issuance.format}</p>
             </section>
           )}
 
