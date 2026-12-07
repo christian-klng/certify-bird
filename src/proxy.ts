@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublishedCertificate } from "@/lib/certificates/public";
+import { isPublishedCertificate, recordPublicView } from "@/lib/certificates/public";
+import { countsAsView } from "@/lib/certificates/views";
 import { readConfig } from "@/lib/config";
 import { NO_INDEX } from "@/lib/robots";
 import { resolveTenant, type TenantResolution } from "@/lib/tenant";
@@ -23,7 +24,8 @@ function notFound(): NextResponse {
  *   eigener Domain): Umleitung auf seine Hauptadresse, Pfad bleibt erhalten
  * - /register gibt es nur auf der Plattform-Adresse
  * - /admin und /meine-zertifikate ohne Sitzungs-Cookie: Umleitung zur Anmeldung
- * - /z/<id> ohne veröffentlichtes Zertifikat: 404
+ * - /z/<id> ohne veröffentlichtes Zertifikat: 404; sonst zählt der Aufruf
+ *   (siehe src/lib/certificates/views.ts)
  *
  * Das passiert hier und nicht in den Seiten, weil Seiten ihre Antwort
  * streamen und dann keinen echten Statuscode 404 oder 307 mehr senden können.
@@ -79,12 +81,23 @@ async function route(
 
   // Öffentliche Zertifikatsseiten: Ohne Einwilligung gibt es sie nicht, und
   // zwar mit echtem 404, damit auch Suchmaschinen und Vorschauen nichts sehen.
-  const publicCertificate = /^\/z\/([^/]+)(?:\/preview|\/og)?$/.exec(pathname);
+  // Ein Aufruf der Seite selbst (nicht ihrer Bilder) wird dabei gezählt.
+  const publicCertificate = /^\/z\/([^/]+)(\/preview|\/og)?$/.exec(pathname);
   if (pathname === "/z" || pathname.startsWith("/z/")) {
     if (tenant.kind !== "tenant" || !publicCertificate) return notFound();
-    if (!(await isPublishedCertificate(tenant.organization.id, publicCertificate[1]))) {
-      return notFound();
-    }
+    const [, id, asset] = publicCertificate;
+    const isView =
+      !asset &&
+      countsAsView({
+        method: request.method,
+        userAgent: request.headers.get("user-agent"),
+        signedIn: request.cookies.has(SESSION_COOKIE),
+        header: (name) => request.headers.get(name),
+      });
+    const published = isView
+      ? await recordPublicView(tenant.organization.id, id)
+      : await isPublishedCertificate(tenant.organization.id, id);
+    if (!published) return notFound();
   }
 
   return NextResponse.next();

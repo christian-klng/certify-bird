@@ -241,6 +241,10 @@ model Certificate {
   /// Gesetzt, solange die Person in die öffentliche Seite eingewilligt hat.
   /// Ohne diesen Wert ist das Zertifikat für Dritte nicht sichtbar.
   publishedAt DateTime?
+  /// Aufrufe der öffentlichen Seite durch Dritte, ohne Bots, Vorschauen und
+  /// angemeldete Personen (siehe src/lib/certificates/views.ts). Nur eine Zahl,
+  /// nichts über die Besucher.
+  viewCount   Int       @default(0)
 
   /// Ergebnis des bestandenen Quiz, falls die Ausstellung eines verlangt.
   quizCorrect Int?

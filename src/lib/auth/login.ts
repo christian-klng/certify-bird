@@ -360,3 +360,23 @@ export async function findSessionUser(
   if (!session || session.expiresAt <= new Date()) return null;
   return { userId: session.user.id, email: session.user.email };
 }
+
+/**
+ * Wann sich die Personen zuletzt beim Mandanten angemeldet haben, je Adresse.
+ * Abgeleitet aus den eingelösten Anmeldelinks, die nie gelöscht werden;
+ * Adressen ohne Anmeldung fehlen in der Liste.
+ */
+export async function lastLogins(
+  organizationId: string,
+  emails: string[],
+): Promise<Map<string, Date>> {
+  if (emails.length === 0) return new Map();
+  const rows = await db().loginToken.groupBy({
+    by: ["email"],
+    where: { purpose: "LOGIN", organizationId, email: { in: emails }, usedAt: { not: null } },
+    _max: { usedAt: true },
+  });
+  return new Map(
+    rows.flatMap((row) => (row._max.usedAt ? [[row.email, row._max.usedAt] as const] : [])),
+  );
+}

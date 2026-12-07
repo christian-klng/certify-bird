@@ -12,6 +12,19 @@ export async function isPublishedCertificate(organizationId: string, id: string)
   return found !== null;
 }
 
+/**
+ * Zählt einen Aufruf der öffentlichen Seite. Wie isPublishedCertificate,
+ * aber in einem Schritt: Ohne Einwilligung wird nichts gezählt.
+ */
+export async function recordPublicView(organizationId: string, id: string): Promise<boolean> {
+  if (!UUID.test(id)) return false;
+  const counted = await db().certificate.updateMany({
+    where: { id, organizationId, publishedAt: { not: null } },
+    data: { viewCount: { increment: 1 } },
+  });
+  return counted.count === 1;
+}
+
 /** Das veröffentlichte Zertifikat samt Ausstellung; null ohne Einwilligung. */
 export function findPublishedCertificate(organizationId: string, id: string) {
   if (!UUID.test(id)) return Promise.resolve(null);

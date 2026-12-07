@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Heading, Notice, TextLink, WidePage } from "@/components/ui";
+import { lastLogins } from "@/lib/auth/login";
 import { getCurrentMember } from "@/lib/auth/request";
 import { formatPeriod } from "@/lib/certificates/course-details";
 import { findIssuance } from "@/lib/certificates/issuances";
@@ -43,6 +44,10 @@ async function Issuance(props: {
     listQuizzes(member.organization.id),
   ]);
   if (!issuance) notFound();
+  const signedInAt = await lastLogins(
+    member.organization.id,
+    issuance.certificates.map((c) => c.recipientEmail),
+  );
   // Nur Quizzes mit Fragen lassen sich einer Kohorte zuordnen.
   const quizzes = allQuizzes
     .filter((q) => quizContent(q).questions.length > 0)
@@ -51,6 +56,7 @@ async function Issuance(props: {
   const base = `/admin/zertifikate/${issuance.id}`;
   const count = issuance.certificates.length;
   const published = issuance.certificates.filter((c) => c.publishedAt).length;
+  const views = issuance.certificates.reduce((sum, c) => sum + c.viewCount, 0);
   const quiz = issuanceQuiz(issuance);
   // Die Kohorte hat ein Quiz, das so nicht mehr zur Auswahl steht (gelöscht oder ohne Fragen).
   const quizOrphaned = quiz !== null && !quizzes.some((q) => q.id === issuance.quizRef?.id);
@@ -476,6 +482,7 @@ async function Issuance(props: {
             : published === count
               ? `Alle ${count} haben ihre öffentliche Seite aktiviert.`
               : `${published} von ${count} ${published === 1 ? "hat" : "haben"} ihre öffentliche Seite aktiviert.`}
+          {published > 0 && ` Aufrufe insgesamt: ${views}.`}
         </p>
       )}
       {count === 0 ? (
@@ -511,18 +518,23 @@ async function Issuance(props: {
                 <span className="block truncate">{certificate.recipientName}</span>
                 <span className="block truncate text-sm text-muted">
                   {certificate.recipientEmail}
-                  {" · "}
+                </span>
+                <span className="block text-sm text-muted">
                   {certificate.notifiedAt ? "benachrichtigt" : "noch nicht benachrichtigt"}
+                  {signedInAt.has(certificate.recipientEmail)
+                    ? ` · zuletzt angemeldet am ${formatLoginDate(signedInAt.get(certificate.recipientEmail)!)}`
+                    : certificate.notifiedAt && " · noch nie angemeldet"}
                   {certificate.publishedAt && (
                     <>
                       {" · "}
                       <a
                         href={`/z/${certificate.id}`}
                         target="_blank"
-                        className="font-medium text-emerald-700 underline underline-offset-2 hover:no-underline"
+                        className="whitespace-nowrap font-medium text-emerald-700 underline underline-offset-2 hover:no-underline"
                       >
                         öffentliche Seite aktiv
                       </a>
+                      {` · ${formatViews(certificate.viewCount)}`}
                     </>
                   )}
                   {certificate.quizTotal !== null &&
@@ -553,4 +565,17 @@ async function Issuance(props: {
       </form>
     </>
   );
+}
+
+const loginDate = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "long",
+  timeZone: "Europe/Berlin",
+});
+
+function formatLoginDate(date: Date): string {
+  return loginDate.format(date);
+}
+
+function formatViews(views: number): string {
+  return views === 1 ? "1 Aufruf" : `${views} Aufrufe`;
 }
