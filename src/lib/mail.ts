@@ -40,3 +40,30 @@ export async function sendMail(mail: Mail): Promise<void> {
   // Die Antwort des Mailservers hilft bei der Suche, wenn eine Mail nicht ankommt.
   console.log(`Mailserver ${host}:${port} antwortet: ${info.response}`);
 }
+
+/**
+ * Ein kurzer, verständlicher Grund für einen gescheiterten Versand, für die
+ * Anzeige in der Verwaltung. Die vollständige Fehlermeldung steht im Protokoll.
+ */
+export function describeMailError(error: unknown): string {
+  const { code, responseCode, message } = (error ?? {}) as {
+    code?: string;
+    responseCode?: number;
+    message?: string;
+  };
+  if (code === "EAUTH") return "Anmeldung am Mailserver fehlgeschlagen";
+  if (code === "EENVELOPE" || code === "EADDRESS") {
+    return responseCode && responseCode >= 500
+      ? "Adresse vom Mailserver abgelehnt"
+      : "Adresse vorübergehend nicht angenommen";
+  }
+  if (code && ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ETLS", "ECONNREFUSED"].includes(code)) {
+    return "Mailserver nicht erreichbar";
+  }
+  if (typeof message === "string" && message.includes("SMTP_")) {
+    return "Mailversand ist nicht eingerichtet";
+  }
+  if (responseCode && responseCode >= 500) return "Vom Mailserver abgelehnt";
+  if (responseCode && responseCode >= 400) return "Mailserver vorübergehend nicht bereit";
+  return "Unbekannter Fehler beim Versand";
+}

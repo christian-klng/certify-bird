@@ -67,6 +67,9 @@ async function Issuance(props: {
   const pending =
     issuance.certificates.filter((c) => !c.notifiedAt).length +
     invitable.filter((c) => !c.notifiedAt).length;
+  const failed =
+    issuance.certificates.filter((c) => !c.notifiedAt && c.notifyFailedAt).length +
+    invitable.filter((c) => !c.notifiedAt && c.notifyFailedAt).length;
   const issuedOnValue = issuance.issuedOn.toISOString().slice(0, 10);
 
   return (
@@ -293,6 +296,14 @@ async function Issuance(props: {
                 : "Die Teilnehmenden wissen noch nichts von ihrem Zertifikat."}{" "}
             Sie bekommen eine E-Mail mit einem persönlichen Anmeldelink.
           </p>
+          {failed > 0 && (
+            <p className="mt-2 text-sm text-red-700">
+              {failed === 1
+                ? "Bei einer Person ist der letzte Versand fehlgeschlagen."
+                : `Bei ${failed} Personen ist der letzte Versand fehlgeschlagen.`}{" "}
+              Den Grund siehst du unten in der Liste.
+            </p>
+          )}
           <button
             type="submit"
             className="mt-3 rounded-md bg-primary-strong px-3 py-1.5 text-sm font-medium text-white hover:brightness-95"
@@ -444,12 +455,19 @@ async function Issuance(props: {
                       <span className="block truncate">{candidate.name}</span>
                       <span className="block truncate text-sm text-muted">
                         {candidate.email}
-                        {" · "}
-                        {candidate.attempts === 0
-                          ? candidate.notifiedAt
-                            ? "eingeladen"
-                            : "noch nicht eingeladen"
-                          : `${candidate.attempts} ${candidate.attempts === 1 ? "Versuch" : "Versuche"}, zuletzt ${candidate.lastCorrect} von ${candidate.lastTotal} richtig`}
+                      </span>
+                      <span className="block text-sm text-muted">
+                        {candidate.attempts === 0 ? (
+                          <NotifyStatus
+                            notifiedAt={candidate.notifiedAt}
+                            failedAt={candidate.notifyFailedAt}
+                            error={candidate.notifyError}
+                            done="eingeladen"
+                            pending="noch nicht eingeladen"
+                          />
+                        ) : (
+                          `${candidate.attempts} ${candidate.attempts === 1 ? "Versuch" : "Versuche"}, zuletzt ${candidate.lastCorrect} von ${candidate.lastTotal} richtig`
+                        )}
                         {left === 0 && " · keine Versuche mehr"}
                         {deadline &&
                           (expired ? (
@@ -520,9 +538,15 @@ async function Issuance(props: {
                   {certificate.recipientEmail}
                 </span>
                 <span className="block text-sm text-muted">
-                  {certificate.notifiedAt ? "benachrichtigt" : "noch nicht benachrichtigt"}
+                  <NotifyStatus
+                    notifiedAt={certificate.notifiedAt}
+                    failedAt={certificate.notifyFailedAt}
+                    error={certificate.notifyError}
+                    done="benachrichtigt"
+                    pending="noch nicht benachrichtigt"
+                  />
                   {signedInAt.has(certificate.recipientEmail)
-                    ? ` · zuletzt angemeldet am ${formatLoginDate(signedInAt.get(certificate.recipientEmail)!)}`
+                    ? ` · zuletzt angemeldet am ${formatDay(signedInAt.get(certificate.recipientEmail)!)}`
                     : certificate.notifiedAt && " · noch nie angemeldet"}
                   {certificate.publishedAt && (
                     <>
@@ -567,15 +591,35 @@ async function Issuance(props: {
   );
 }
 
-const loginDate = new Intl.DateTimeFormat("de-DE", {
+const dayFormat = new Intl.DateTimeFormat("de-DE", {
   dateStyle: "long",
   timeZone: "Europe/Berlin",
 });
 
-function formatLoginDate(date: Date): string {
-  return loginDate.format(date);
+function formatDay(date: Date): string {
+  return dayFormat.format(date);
 }
 
 function formatViews(views: number): string {
   return views === 1 ? "1 Aufruf" : `${views} Aufrufe`;
+}
+
+/** Stand der Benachrichtigung: wann verschickt, oder wann und warum gescheitert. */
+function NotifyStatus(props: {
+  notifiedAt: Date | null;
+  failedAt: Date | null;
+  error: string | null;
+  done: string;
+  pending: string;
+}) {
+  if (props.notifiedAt) return `${props.done} am ${formatDay(props.notifiedAt)}`;
+  if (props.failedAt) {
+    return (
+      <span className="text-red-700">
+        Versand fehlgeschlagen am {formatDay(props.failedAt)}
+        {props.error && ` (${props.error})`}
+      </span>
+    );
+  }
+  return props.pending;
 }

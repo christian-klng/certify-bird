@@ -1,6 +1,6 @@
 import { createInvitationLink, discardLoginToken, INVITATION_DAYS } from "../auth/login";
 import { db } from "../db";
-import { sendMail } from "../mail";
+import { describeMailError, sendMail } from "../mail";
 import { formatQuizDeadline, QUIZ_DAYS, quizDeadlineFrom } from "../quizzes/quiz";
 
 /**
@@ -46,7 +46,16 @@ export async function notifyIssuance(
         ...closing,
       ],
       markNotified: () =>
-        db().certificate.update({ where: { id: certificate.id }, data: { notifiedAt: new Date() } }),
+        db().certificate.update({
+          where: { id: certificate.id },
+          data: { notifiedAt: new Date(), notifyFailedAt: null, notifyError: null },
+        }),
+      // updateMany: Wurde der Eintrag inzwischen gelöscht, ist nichts zu tun.
+      markFailed: (reason: string) =>
+        db().certificate.updateMany({
+          where: { id: certificate.id },
+          data: { notifyFailedAt: new Date(), notifyError: reason },
+        }),
       label: `Zertifikat ${certificate.id}`,
     })),
     ...(issuance.quiz === null ? [] : issuance.candidates).map((candidate) => {
@@ -69,7 +78,17 @@ export async function notifyIssuance(
         markNotified: () =>
           db().quizCandidate.update({
             where: { id: candidate.id },
-            data: { notifiedAt: new Date(), quizDeadline: deadline },
+            data: {
+              notifiedAt: new Date(),
+              quizDeadline: deadline,
+              notifyFailedAt: null,
+              notifyError: null,
+            },
+          }),
+        markFailed: (reason: string) =>
+          db().quizCandidate.updateMany({
+            where: { id: candidate.id },
+            data: { notifyFailedAt: new Date(), notifyError: reason },
           }),
         label: `Quiz-Eintrag ${candidate.id}`,
       };
@@ -88,6 +107,8 @@ export async function notifyIssuance(
     } catch (error) {
       await discardLoginToken(link.tokenHash);
       console.error(`Benachrichtigung zu ${mail.label} fehlgeschlagen:`, error);
+      // Damit die Verwaltung auch später noch sieht, bei wem und warum.
+      await mail.markFailed(describeMailError(error));
       failed += 1;
     }
   }

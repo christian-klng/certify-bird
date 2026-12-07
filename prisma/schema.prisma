@@ -237,14 +237,18 @@ model Certificate {
   recipientEmail String
 
   /// Wann die Person per E-Mail von ihrem Zertifikat erfahren hat.
-  notifiedAt  DateTime?
+  notifiedAt     DateTime?
+  /// Letzter gescheiterter Versand und sein Grund (siehe describeMailError in
+  /// src/lib/mail.ts). Wird bei erfolgreichem Versand geleert.
+  notifyFailedAt DateTime?
+  notifyError    String?
   /// Gesetzt, solange die Person in die öffentliche Seite eingewilligt hat.
   /// Ohne diesen Wert ist das Zertifikat für Dritte nicht sichtbar.
-  publishedAt DateTime?
+  publishedAt    DateTime?
   /// Aufrufe der öffentlichen Seite durch Dritte, ohne Bots, Vorschauen und
   /// angemeldete Personen (siehe src/lib/certificates/views.ts). Nur eine Zahl,
   /// nichts über die Besucher.
-  viewCount   Int       @default(0)
+  viewCount      Int       @default(0)
 
   /// Ergebnis des bestandenen Quiz, falls die Ausstellung eines verlangt.
   quizCorrect Int?
@@ -329,14 +333,17 @@ model QuizCandidate {
   email String
 
   /// Wann die Person per E-Mail zum Quiz eingeladen wurde.
-  notifiedAt   DateTime?
+  notifiedAt     DateTime?
+  /// Letzter gescheiterter Versand und sein Grund, wie bei Certificate.
+  notifyFailedAt DateTime?
+  notifyError    String?
   /// Bis wann die Person das Quiz bestehen kann. Beginnt mit der Einladung
   /// (siehe QUIZ_DAYS in src/lib/quizzes/quiz.ts); ohne Einladung gibt es keine Frist.
-  quizDeadline DateTime?
+  quizDeadline   DateTime?
   /// Zahl der abgegebenen Versuche und das Ergebnis des letzten.
-  attempts    Int       @default(0)
-  lastCorrect Int?
-  lastTotal   Int?
+  attempts       Int       @default(0)
+  lastCorrect    Int?
+  lastTotal      Int?
 
   createdAt DateTime @default(now())
 
